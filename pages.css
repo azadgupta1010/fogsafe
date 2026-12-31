@@ -1,0 +1,108 @@
+/* Fuel and EV pages: map + list panel */
+body.split { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+.split-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.split-main #map { flex: 1 1 42%; min-height: 0; background: #07242b; }
+
+.panel {
+  flex: 1 1 58%;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 14px calc(14px + var(--safe-bottom));
+  background: var(--surface-solid);
+  border-top: 1px solid var(--line-strong);
+  border-radius: 18px 18px 0 0;
+  margin-top: -14px;
+  position: relative;
+  z-index: 5;
+}
+
+.panel h2 { font-size: 1.05rem; color: var(--accent); margin-bottom: 10px; }
+
+.range { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.range label { flex: none; font-size: 0.9rem; color: var(--muted); }
+.range input[type="range"] { flex: 1; accent-color: var(--accent); height: 28px; }
+.range output { flex: none; min-width: 64px; text-align: right; font-weight: 700; color: var(--accent); }
+
+.filters { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.list { display: grid; gap: 10px; }
+.station {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.station:hover { background: rgba(34, 224, 234, 0.08); }
+.station h3 { font-size: 0.98rem; font-weight: 600; }
+.station p { font-size: 0.85rem; color: var(--muted); grid-column: 1; }
+.station .meta { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1; margin-top: 2px; }
+.pill {
+  font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  background: rgba(34, 224, 234, 0.12); color: var(--accent); border: 1px solid var(--line);
+}
+.pill.ok { background: rgba(46, 229, 157, 0.12); color: var(--ok); }
+.pill.bad { background: rgba(255, 77, 94, 0.12); color: #ff8a96; }
+.station .go {
+  grid-column: 2; grid-row: 1 / span 3; align-self: center;
+  width: 42px; height: 42px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #021014; text-decoration: none; font-size: 1.1rem;
+}
+
+.empty { text-align: center; color: var(--muted); padding: 18px 8px; }
+
+.skeleton {
+  height: 74px; border-radius: 12px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.09), rgba(255,255,255,0.04));
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Leaflet popup in theme colours */
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface-solid); color: var(--text); }
+.leaflet-container { font-family: var(--font); }
+
+@media (min-width: 900px) {
+  .split-main { flex-direction: row; }
+  .split-main #map { flex: 2 1 0; }
+  .panel { flex: 1 1 0; max-width: 460px; border-radius: 0; margin-top: 0; border-top: 0; border-left: 1px solid var(--line-strong); }
+}
+
+/* Filter chips */
+.chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; min-height: 36px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--line-strong);
+  background: transparent; color: var(--text); font-size: 0.85rem; font-weight: 600;
+  transition: background 0.15s, color 0.15s;
+}
+.chip[aria-pressed="true"] { background: var(--accent); color: #021014; border-color: var(--accent); }
+.station .go .svg-ico { width: 20px; height: 20px; }
+
+/* Dark / Satellite / Terrain switch on Leaflet pages */
+.map-switch {
+  display: flex; gap: 2px; padding: 3px;
+  background: var(--surface-solid); border: 1px solid var(--line-strong);
+  border-radius: 12px; box-shadow: var(--shadow);
+}
+.map-switch button {
+  border: 0; background: transparent; color: var(--text);
+  font-size: 0.72rem; font-weight: 600; padding: 6px 9px; border-radius: 9px;
+}
+.map-switch button[aria-pressed="true"] { background: var(--accent); color: #021014; }
+
+/* Fuel / EV tabs */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; margin-bottom: 12px; background: rgba(255,255,255,0.05); border-radius: 12px; }
+.tab { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font-weight: 600; font-size: 0.95rem; }
+.tab[aria-selected="true"] { background: var(--accent); color: #021014; }

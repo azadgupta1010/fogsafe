@@ -1,374 +1,426 @@
-// Main authentication check wrapper
-firebase.auth().onAuthStateChanged(user => {
-  if (!user) {
-      window.location.href = "splash.html";
-      return;
-  }
+// Safe Raahi main map page.
+//
+// Performance notes (these were the causes of the old lag):
+//  * One GPS watch. Location is published to Firebase on a fixed 4 s heartbeat, not on every GPS fix.
+//  * Firebase listens with child_added/changed/removed instead of re-reading the whole /vehicles list on every change.
+//  * Proximity maths and DOM updates run once per second, not on every database event.
+//  * The map only pans when the position really moved, and stops following once the user drags the map.
+//  * Leaflet, face-api and Firestore are loaded on demand.
+(function () {
+  'use strict';
 
-  // Get vehicle info from localStorage
+  const { $, toast, getSetting, loadScript } = SR;
+
+  const ALERT_KM = 1;        // warn when another vehicle is closer than this
+  const SHOW_KM = 2;         // show other vehicles on the map within this distance
+  const STALE_MS = 20000;    // ignore vehicles that have not updated for this long
+  const HEARTBEAT_MS = 4000; // how often our own position is published
+  const DEFAULT_CENTER = { lat: 28.6139, lng: 77.2090 };
+
   const vehicleNumber = localStorage.getItem('vehicleNumber');
   const vehicleType = localStorage.getItem('vehicleType');
-  
-  // Check vehicle information exists
-  if (!vehicleNumber || !vehicleType) {
-      window.location.href = "vehicleInput.html";
-      return;
+
+  // ---------- State ----------
+  let db = null;
+  let map = null;
+  let myMarker = null;
+  let me = null;               // { lat, lng } of the latest real GPS fix
+  let myAccuracy = null;
+  let lastFix = null;          // { lat, lng, t } used for fallback speed
+  let following = true;
+  let lastPanAt = 0;
+  let lastPannedTo = null;
+  let breakdown = false;
+  let serverOffset = 0;
+  let publishedOnce = false;
+  let loadingHidden = false;
+  const vehicles = new Map();  // id -> { data, marker }
+  const speedLog = [];         // recent speeds, used by the dashcam to tell a crash from a bump
+  const iconCache = {};
+
+  // ---------- Small utils ----------
+  function distanceKm(a, b) {
+    const toRad = (x) => (x * Math.PI) / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  }
+  const fmtDist = (km) => (km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km');
+
+  function setStatus(kind, text) {
+    const dot = $('statusDot');
+    dot.className = 'dot' + (kind ? ' ' + kind : '');
+    $('statusLabel').textContent = text;
   }
 
-  // Initialize Firebase database
-  const db = firebase.database();
-  let map, myMarker;
-  let myLocation = { lat: 0, lng: 0 };
-  let otherMarkers = {};
+  function hideLoading() {
+    if (loadingHidden) return;
+    loadingHidden = true;
+    $('loadingScreen').classList.add('done');
+  }
 
-  function handleEmergency() {
-    if (!myLocation) {
-      alert("Location not available.");
+  // ---------- Marker icons (small HTML badges, no image downloads) ----------
+  const VEHICLE_ICONS = { car: 'car', bus: 'bus', truck: 'truck', bike: 'bike', breakdown: 'wrench' };
+  function badgeHtml(type, color, light) {
+    return '<span style="background:' + color + ';color:' + (light ? '#2b1a00' : '#031318') + '">' +
+      SR.icon(VEHICLE_ICONS[type] || 'car', 22) + '</span>';
+  }
+  function makeMarker(type, color, light, lngLat, title) {
+    const el = document.createElement('div');
+    el.className = 'veh-icon';
+    el.innerHTML = badgeHtml(type, color, light);
+    if (title) el.title = title;
+    return new maplibregl.Marker({ element: el }).setLngLat(lngLat).addTo(map);
+  }
+  function restyleMarker(marker, type, color, light) {
+    const html = badgeHtml(type, color, light);
+    const el = marker.getElement();
+    if (el.dataset.look !== type + color) {
+      el.dataset.look = type + color;
+      el.innerHTML = html;
+    }
+  }
+
+  // ---------- Map (MapLibre GL + OpenFreeMap, no API key or billing needed) ----------
+  function createMap(center) {
+    map = SRMap.create('map', { center: [center.lng, center.lat], zoom: 16 });
+
+    myMarker = makeMarker(vehicleType, '#22e0ea', false, [center.lng, center.lat], vehicleNumber);
+    myMarker.getElement().style.zIndex = 5;
+
+    // Stop following when the user moves the map by hand
+    map.on('dragstart', () => {
+      following = false;
+      $('recenterBtn').classList.remove('hidden');
+    });
+
+    map.on('error', (e) => { if (e && e.error) console.warn('Map error', e.error.message || e.error); });
+    setupLayerPicker();
+  }
+
+  // Satellite / terrain / dark picker
+  function setupLayerPicker() {
+    const panel = $('layerPanel');
+    const paint = (mode) => {
+      panel.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    };
+    paint(SRMap.getMode());
+    $('layerBtn').addEventListener('click', () => panel.classList.toggle('hidden'));
+    panel.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]');
+      if (!b) return;
+      const apply = () => { paint(SRMap.setMode(map, b.dataset.mode)); panel.classList.add('hidden'); };
+      if (map.isStyleLoaded()) apply(); else map.once('idle', apply);
+    });
+    map.on('click', () => panel.classList.add('hidden'));
+  }
+  // ---------- GPS ----------
+  function onPosition(pos) {
+    const c = pos.coords;
+    myAccuracy = c.accuracy;
+    const next = { lat: c.latitude, lng: c.longitude };
+    const now = Date.now();
+
+    // Speed: prefer the device-reported value (m/s), else derive from two fixes
+    let kmh = null;
+    if (typeof c.speed === 'number' && !isNaN(c.speed)) {
+      kmh = c.speed * 3.6;
+    } else if (lastFix && c.accuracy < 50) {
+      const dt = (now - lastFix.t) / 3600000;
+      if (dt > 0.5 / 3600) kmh = distanceKm(lastFix, next) / dt;
+    }
+    if (kmh !== null) $('speedVal').textContent = kmh < 3 ? '0' : String(Math.round(kmh));
+    lastFix = { lat: next.lat, lng: next.lng, t: now };
+    if (kmh !== null) { speedLog.push({ t: now, kmh }); if (speedLog.length > 20) speedLog.shift(); }
+
+    const first = !me;
+    me = next;
+
+    const navActive = !!(window.SRNav && window.SRNav.active());
+    if (map) {
+      myMarker.setLngLat([me.lng, me.lat]);
+      if (first) {
+        map.jumpTo({ center: [me.lng, me.lat] });
+        lastPannedTo = me;
+      } else if (!navActive && following && now - lastPanAt > 1000 &&
+        (!lastPannedTo || distanceKm(lastPannedTo, me) > 0.003)) {
+        // Normal driving (no trip): gentle follow, navigation drives its own camera
+        map.easeTo({ center: [me.lng, me.lat], duration: 700 });
+        lastPanAt = now;
+        lastPannedTo = me;
+      }
+    }
+
+    if (first) {
+      $('loadingText').textContent = 'Loading map...';
+      setStatus('ok', 'GPS connected');
+      maybeReady();
+      publish();
+    }
+
+    if (window.SRNav) window.SRNav.onPosition(me, { heading: c.heading, speed: c.speed });
+  }
+
+  // Small API used by navigation.js
+  window.SRApp = {
+    getMap: () => map,
+    getMe: () => me,
+    isFollowing: () => following,
+    // Highest speed (km/h) in the last few seconds
+    recentSpeedKmh: (ms) => speedLog.filter((s) => Date.now() - s.t <= (ms || 6000)).reduce((m, s) => Math.max(m, s.kmh), 0),
+    follow() {
+      following = true;
+      lastPannedTo = null;
+      $('recenterBtn').classList.add('hidden');
+    }
+  };
+
+  function onGpsError(err) {
+    console.warn('Geolocation error', err);
+    if (err.code === 1) {
+      setStatus('bad', 'GPS permission denied');
+      $('loadingText').textContent = 'Location permission is needed to show nearby vehicles.';
+      toast('Please allow location access and reload the page.', 'error', 6000);
+    } else {
+      setStatus('bad', 'Waiting for GPS...');
+    }
+    // Still show the map so the user can use the rest of the app
+    setTimeout(() => {
+      if (!me && map) hideLoading();
+    }, 4000);
+  }
+
+  function startGps() {
+    if (!navigator.geolocation) {
+      setStatus('bad', 'GPS not supported');
+      toast('This device does not support GPS.', 'error');
       return;
     }
-  
-    const emergencyNumber = "112"; // Change as needed (India's emergency number)
-    const emergencyContacts = [
-      "+918053317489",
-      "+917015277924"
-    ];
-  
-    // Trigger phone call
-    window.open(`tel:${emergencyNumber}`, '_self');
-  
-    // Send location to contacts (via a backend or SMS API fallback)
-    const message = `🚨 Emergency! Vehicle Breakdown. Location: https://www.google.com/maps?q=${myLocation.lat},${myLocation.lng}`;
-    
-   }
-   window.handleEmergency = handleEmergency; // <- Add this line  kyuki baaki firebase m h 
-  
-  
-   function toggleBreakdown() {
-    if (!myLocation || !vehicleNumber) {
-      alert("⚠️ Vehicle info not available.");
-      return;
-    }
-  
-    const vehicleRef = db.ref(`vehicles/${vehicleNumber}`);
-  
-    vehicleRef.once('value').then(snapshot => {
-      const currentStatus = snapshot.val()?.breakdown || false;
-      const newStatus = !currentStatus;
-  
-      vehicleRef.update({
-        breakdown: newStatus
-      }).then(() => {
-        // Update button appearance
-        const btn = document.getElementById("breakdownBtn");
-        if (newStatus) {
-          btn.classList.add("active-breakdown");
-        } else {
-          btn.classList.remove("active-breakdown");
-        }
-  
-        // Show popup
-        const popup = document.getElementById("breakdownPopup");
-        const title = popup.querySelector("h3");
-        const message = popup.querySelector("p");
-  
-        if (newStatus) {
-          title.innerText = "🛠️ Breakdown Reported";
-          message.innerText = "Nearby vehicles will be alerted.";
-        } else {
-          title.innerText = "✅ Breakdown Cleared";
-          message.innerText = "You are now marked as safe.";
-        }
-  
-        popup.style.display = "flex";
-      }).catch(err => {
-        console.error("Error updating breakdown status:", err);
-        alert("❌ Failed to update breakdown status.");
-      });
-    }).catch(err => {
-      console.error("Error reading breakdown status:", err);
-      alert("❌ Failed to fetch breakdown status.");
+    navigator.geolocation.watchPosition(onPosition, onGpsError, {
+      enableHighAccuracy: true,
+      maximumAge: 2000,
+      timeout: 20000
     });
   }
-  window.toggleBreakdown=toggleBreakdown;
-  
- 
-  
-  
-   // <- Add this line
- 
-  // to start camera 
-  function startVideo() {
-    navigator.mediaDevices.getUserMedia({ video: {} })
-      .then(stream => {
-        document.getElementById('video').srcObject = stream;
-      })
-      .catch(err => console.error('Camera error:', err));
-  }
-  
-  // Map initialization function
-  function initMap() {
-    document.getElementById('loadingScreen').style.display = 'flex';
-      navigator.geolocation.getCurrentPosition(pos => {
-          // Success callback
-          myLocation = {
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude
-          };
-        
 
-          initializeMap(myLocation);
-          setupMapFeatures();
-          startLocationUpdates();
-  document.getElementById('loadingScreen').style.display = 'none';
-        map.setCenter(myLocation);
-
-          // 🔍 Call the petrol pump finder function (make sure it's defined)
-          findNearbyPetrolPump(new google.maps.LatLng(myLocation.lat, myLocation.lng));
-           
-
-}, (err) => {
-          // Error callback
-          console.error("Geolocation error:", err);
-          alert("Please enable GPS to continue!");
-          // Fallback to default location (New Delhi)
-          myLocation = { lat: 28.6139, lng: 77.2090 };
-          initializeMap(myLocation);
-          setupMapFeatures();
-      }, { enableHighAccuracy: true });
-  }
-    window.initMap=initMap;
-
-    // Optionally remove the splash element after animation
-    setTimeout(() => {
-      document.getElementById("splashScreen").style.display = "none";
-    }, 7000); // 7 seconds
-
-    // toggale 
-function toggleControls() {
-  const container = document.getElementById("controlContainer");
-  container.classList.toggle("show");
-}
-
-// Optional: Example functions
-function petrolPump() { alert("Petrol Pump Clicked"); }
-function evcharger() { alert("EV Charger Clicked"); }
-function refreshPage() { location.reload(); }
-function toggleBreakdown() { alert("Breakdown Toggle"); }
-function handleEmergency() { alert("SOS Sent!"); }
-window.toggleControls=toggleControls;
-
-
-  function initializeMap(location) {
-      map = new google.maps.Map(document.getElementById("map"), {
-          center: location,
-          zoom: 16,
-          mapTypeControl: true,
-          streetViewControl: false,
-          styles: [
-              { elementType: 'geometry', stylers: [{ color: '#1d2c4d' }] },
-              { elementType: 'labels.text.stroke', stylers: [{ color: '#1a3646' }] },
-              { elementType: 'labels.text.fill', stylers: [{ color: '#8ec3b9' }] }
-          ]
-      });
-
-      myMarker = new google.maps.Marker({
-          position: location,
-          map: map,
-          title: vehicleNumber,
-          icon: getVehicleIcon(vehicleType)
-      });
-  }
-   window.initializeMap=initializeMap;
-
-  function setupMapFeatures() {
-      updateLocation();
-      watchNearbyCars();
-  }
-  window.setupMapFeatures = setupMapFeatures; // <- Add this line
-
-  function startLocationUpdates() {
-    let lastLocation = null;
-    let lastUpdateTime = null;
-
-      navigator.geolocation.watchPosition(position => {
-        const newLocation = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-        };
-        const now = Date.now();
-          // Calculate speed if possible
-       if (lastLocation && lastUpdateTime) {
-        const distance = getDistance(lastLocation, newLocation); // in km
-        const timeDiff = (now - lastUpdateTime) / 3600000; // in hours
-        const speed = timeDiff > 0 ? (distance / timeDiff).toFixed(1) : 0;
-        document.getElementById('speedCard').textContent = `Speed: ${speed} km/h`;
-       }
-        lastLocation = newLocation;
-        lastUpdateTime = now;
-        myLocation = newLocation;
-          if (myMarker) myMarker.setPosition(myLocation);
-          map.setCenter(myLocation);
-          updateLocation();
-          document.getElementById('coordCard').textContent =
-        `Lat: ${myLocation.lat.toFixed(4)}, Lng: ${myLocation.lng.toFixed(4)}`;
-      }, error => {
-          console.error("Error getting location updates:", error);
-      }, { enableHighAccuracy: true, maximumAge: 0 });
-  }
-   window.startLocationUpdates=startLocationUpdates;
-
-  // Helper functions
-  const getVehicleIcon = (type) => {
-      const icons = {
-          car: 'https://maps.google.com/mapfiles/kml/shapes/bus.png',
-          bus: 'https://maps.google.com/mapfiles/kml/shapes/bus.png',
-          truck: 'https://maps.google.com/mapfiles/kml/shapes/truck.png',
-          bike: 'https://maps.google.com/mapfiles/kml/shapes/cycling.png'
-      };
-      return icons[type] || icons.car;
-  };
-
-  const updateLocation = () => {
-      db.ref(`vehicles/${vehicleNumber}`).set({
-          location: myLocation,
-          vehicleType: vehicleType,
-           timestamp: firebase.database.ServerValue.TIMESTAMP
-      });
-  };
-
-  const watchNearbyCars = () => {
-    
-      db.ref('vehicles').on('value', snapshot => {
-          let nearby = false;
-          let nearbyCount = 0;
-          const now = Date.now();
-          
-          snapshot.forEach(child => {
-              if (child.key !== vehicleNumber) {
-                  const data = child.val();
-
-                  if (now - data.timestamp > 12000) {
-                      db.ref(`vehicles/${child.key}`).remove();
-                      return;
-                  }
-
-                  const distance = getDistance(myLocation, data.location);
-                  updateVehicleMarker(child.key, data, distance);
-                  
-                  if (distance < 200){
-                     nearby = true;
-
-                  if (data.breakdown) {
-                    document.getElementById('alertBox').textContent = "⚠️ Breakdown Vehicle Ahead!";
-                }
-            } 
-                nearbyCount++;
-              }
-          });
-
-          updateAlertSystem(nearby);
-          cleanupOldMarkers(snapshot);
-          document.getElementById('nearbyCard').textContent =
-            `Nearby Vehicles: ${nearbyCount}`;
-            
-      });
-      
-  };
-
-  const updateVehicleMarker = (vehicleId, data, distance) => {
-    const isBreakdown = data.breakdown;
- 
-    if (!otherMarkers[vehicleId]) {
-          otherMarkers[vehicleId] = new google.maps.Marker({
-              position: data.location,
-              map: map,
-              title: `${vehicleId} (${data.vehicleType})${isBreakdown ? " - BREAKDOWN" : ""}`,
-              icon: isBreakdown 
-              ? 'https://maps.google.com/mapfiles/kml/shapes/mechanic.png' // breakdown icon
-              : getVehicleIcon(data.vehicleType) });
-      } else {
-          otherMarkers[vehicleId].setPosition(data.location);
-          otherMarkers[vehicleId].setIcon(
-            isBreakdown
-              ? 'https://maps.google.com/mapfiles/kml/shapes/mechanic.png'
-              : getVehicleIcon(data.vehicleType)
-            );
-            }
-      otherMarkers[vehicleId].setVisible(distance < 2);
-  };
-
-  const cleanupOldMarkers = (snapshot) => {
-      Object.keys(otherMarkers).forEach(vehicleId => {
-          if (!snapshot.hasChild(vehicleId)) {
-              otherMarkers[vehicleId].setMap(null);
-              delete otherMarkers[vehicleId];
-          }
-      });
-  };
-
-  const updateAlertSystem = (nearby) => {
-    console.log(nearby); 
-    const alertBox = document.getElementById('alertBox');
-    const alertSound = document.getElementById('alertSound');
-    
-    if (nearby) {
-        alertBox.classList.add('active'); // Add active class to show the alert
-        if (alertSound.paused) alertSound.play();
-    } else {
-        alertBox.classList.remove('active'); // Remove active class to hide the alert
-        alertSound.pause();
-        alertSound.currentTime = 0;
+  // ---------- Firebase ----------
+  function publish() {
+    if (!db || !me || !getSetting('autoUpdate')) return;
+    const ref = db.ref('vehicles/' + vehicleNumber);
+    ref.update({
+      location: me,
+      vehicleType,
+      breakdown,
+      timestamp: firebase.database.ServerValue.TIMESTAMP
+    }).catch((e) => console.warn('publish failed', e));
+    if (!publishedOnce) {
+      publishedOnce = true;
+      ref.onDisconnect().remove(); // disappear from other drivers' maps when we go offline
     }
- };
-
-  const getDistance = (loc1, loc2) => {
-      const toRad = x => x * Math.PI / 180;
-      const R = 6371; // Earth's radius in KM
-      const dLat = toRad(loc2.lat - loc1.lat);
-      const dLon = toRad(loc2.lng - loc1.lng);
-      const a = Math.sin(dLat/2) ** 2 +
-              Math.cos(toRad(loc1.lat)) * Math.cos(toRad(loc2.lat)) *
-              Math.sin(dLon/2) ** 2;
-      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-  };
-
-  // Initialize the map after all checks
-
-  initMap();
- });
-
-
-  
-
-// Initialize the application when window loads
-window.onload = () => {
-    console.log("Window loaded, waiting for Firebase auth...");
-   
-
-
-
-};
-function evcharger() {
-  window.location.href = 'ev-station.html';
   }
 
-  function petrolPump() {
-    window.location.href = 'petrolPump.html';
+  function startFirebase() {
+    db = firebase.database();
+
+    db.ref('.info/serverTimeOffset').on('value', (s) => { serverOffset = s.val() || 0; });
+    db.ref('.info/connected').on('value', (s) => {
+      if (s.val()) setStatus(me ? 'ok' : '', me ? 'Live' : 'Connected');
+      else setStatus('bad', 'Offline');
+    });
+
+    const vref = db.ref('vehicles');
+    const upsert = (snap) => {
+      if (snap.key === vehicleNumber) return;
+      const entry = vehicles.get(snap.key) || { marker: null };
+      entry.data = snap.val();
+      vehicles.set(snap.key, entry);
+      if (entry.marker && entry.data && entry.data.location) {
+        entry.marker.setLngLat([entry.data.location.lng, entry.data.location.lat]);
+        styleOther(entry.marker, entry.data);
+      }
+    };
+    vref.on('child_added', upsert);
+    vref.on('child_changed', upsert);
+    vref.on('child_removed', (snap) => {
+      const e = vehicles.get(snap.key);
+      if (e && e.marker) e.marker.remove();
+      vehicles.delete(snap.key);
+    });
+
+    setInterval(publish, HEARTBEAT_MS);
+  }
+
+  // Other vehicles are red, a breakdown is amber with a wrench
+  function styleOther(marker, data) {
+    if (data.breakdown) restyleMarker(marker, 'breakdown', '#ffb020', true);
+    else restyleMarker(marker, data.vehicleType, '#ff6b78', false);
+  }
+
+  // ---------- Once-a-second proximity check ----------
+  const alertBox = $('alertBox');
+  let alertActive = false;
+
+  function tick() {
+    if (!me) return;
+    const now = Date.now() + serverOffset;
+    let nearbyCount = 0;
+    let nearest = null; // { id, km, breakdown }
+
+    vehicles.forEach((entry, id) => {
+      const d = entry.data;
+      const valid = d && d.location && typeof d.location.lat === 'number' &&
+        now - (d.timestamp || 0) <= STALE_MS;
+
+      if (!valid) {
+        if (entry.marker) { entry.marker.remove(); entry.marker = null; }
+        return;
+      }
+
+      const km = distanceKm(me, d.location);
+
+      if (km <= SHOW_KM) {
+        nearbyCount++;
+        if (map && !entry.marker) {
+          entry.marker = makeMarker(d.breakdown ? 'breakdown' : d.vehicleType, d.breakdown ? '#ffb020' : '#ff6b78',
+            !!d.breakdown, [d.location.lng, d.location.lat],
+            id + ' (' + d.vehicleType + ')' + (d.breakdown ? ' - breakdown' : ''));
+          entry.marker.getElement().dataset.look = (d.breakdown ? 'breakdown' : d.vehicleType) + (d.breakdown ? '#ffb020' : '#ff6b78');
+        }
+      } else if (entry.marker) {
+        entry.marker.remove();
+        entry.marker = null;
+      }
+
+      if (km <= ALERT_KM) {
+        // A breakdown beats a normal vehicle, otherwise the closest wins
+        if (!nearest || (d.breakdown && !nearest.breakdown) ||
+          (d.breakdown === nearest.breakdown && km < nearest.km)) {
+          nearest = { id, km, breakdown: !!d.breakdown };
+        }
+      }
+    });
+
+    $('nearbyVal').textContent = String(nearbyCount);
+    updateAlert(nearest);
+  }
+
+  function updateAlert(nearest) {
+    if (nearest) {
+      $('alertTitle').textContent = nearest.breakdown ? 'Breakdown vehicle ahead' : 'Vehicle nearby';
+      $('alertSub').textContent = fmtDist(nearest.km) + ' away. Slow down and stay alert.';
+      $('alertIcon').innerHTML = SR.icon(nearest.breakdown ? 'wrench' : 'alert', 28);
+      alertBox.classList.toggle('warn', nearest.breakdown);
+      if (!alertActive) {
+        alertActive = true;
+        alertBox.classList.add('active');
+        if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) {
+          navigator.vibrate([200, 100, 200]);
+        }
+      }
+      if (getSetting('notificationSound')) SR.sound.start('proximity');
+    } else if (alertActive) {
+      alertActive = false;
+      alertBox.classList.remove('active');
+      SR.sound.stop();
+    }
+  }
+
+
+
+  // ---------- UI actions ----------
+  function setupUI() {
+    $('recenterBtn').addEventListener('click', () => {
+      following = true;
+      $('recenterBtn').classList.add('hidden');
+      if (me && map) {
+        lastPannedTo = me;
+        if (window.SRNav && window.SRNav.active()) window.SRNav.recenter();
+        else map.easeTo({ center: [me.lng, me.lat], zoom: 16, duration: 600 });
+      }
+    });
+
+    // Breakdown lives inside the Emergency sheet now
+    const bBtn = $('breakdownBtn');
+    bBtn.addEventListener('click', () => {
+      breakdown = !breakdown;
+      bBtn.setAttribute('aria-pressed', String(breakdown));
+      $('breakdownLabel').textContent = breakdown ? 'Breakdown reported. Tap to clear' : 'Report breakdown to nearby drivers';
+      $('emBtn').classList.toggle('has-breakdown', breakdown);
+      publish();
+      toast(breakdown ? 'Breakdown reported. Nearby vehicles will be alerted.' :
+        'Breakdown cleared. You are marked as safe.', breakdown ? 'warn' : 'ok');
+    });
+
+    // Emergency sheet (call 112, share location, breakdown)
+    const sheet = $('sosSheet');
+    const closeSheet = () => sheet.classList.add('hidden');
+    $('emBtn').addEventListener('click', () => sheet.classList.remove('hidden'));
+    $('sosCancel').addEventListener('click', closeSheet);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+    $('sosShare').addEventListener('click', async () => {
+      if (!me) return toast('Location not available yet.', 'warn');
+      const url = 'https://www.google.com/maps?q=' + me.lat + ',' + me.lng;
+      const text = 'Emergency! I need help. Vehicle ' + vehicleNumber + '. My location: ' + url;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'Emergency - Safe Raahi', text });
+        } else {
+          await navigator.clipboard.writeText(text);
+          toast('Location copied. Paste it into a message.', 'ok');
+        }
+        closeSheet();
+      } catch (e) { /* user cancelled */ }
+    });
+
+    // Drowsiness camera
+    $('camBtn').addEventListener('click', () => window.DrowsyCam && window.DrowsyCam.toggle());
+  }
+
+  // ---------- Keep the screen awake while driving ----------
+  let wakeLock = null;
+  async function keepAwake() {
+    try {
+      if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    } catch (e) { /* not critical */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') keepAwake();
+  });
+
+  // ---------- Boot ----------
+  function maybeReady() {
+    if (map && me) hideLoading();
+  }
+
+  function boot() {
+    setupUI();
+    setStatus('', 'Starting...');
+    startGps();
+    startFirebase();
+    keepAwake();
+    setInterval(tick, 1000);
+
+    try {
+      createMap(me || DEFAULT_CENTER);
+      maybeReady();
+    } catch (e) {
+      console.error(e);
+      setStatus('bad', 'Map failed to load');
+      toast('Could not load the map.', 'error', 6000);
+      hideLoading();
     }
 
+    // Never leave the user on the loading screen forever
+    setTimeout(hideLoading, 15000);
+  }
 
-
-   
-
-
-
-
-
-
-
-
-
-
-
-
-   
+  firebase.auth().onAuthStateChanged((user) => {
+    if (!user) { location.replace('splash.html'); return; }
+    if (!vehicleNumber || !vehicleType) { location.replace('vehicleInput.html'); return; }
+    if (!window.__srBooted) { window.__srBooted = true; boot(); }
+  });
+})();

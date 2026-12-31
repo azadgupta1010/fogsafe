@@ -1,117 +1,169 @@
-let isCameraOn = false;
-let eyesClosedCounter = 0;
-let detectionInterval;
+// Drowsy driver detection.
+// face-api.js (about 650 KB) and its models are only downloaded when the driver turns the camera on.
+(function () {
+  'use strict';
 
-document.getElementById('toggleCameraBtn').addEventListener('click', () => {
-  const video = document.getElementById('driverCam');
+  const { $, toast, loadScript } = SR;
 
-  if (!isCameraOn) {
-    video.style.display = 'block';
-    video.style.transform = 'scaleX(-1)';
-    startDrowsyDetection();
-    document.getElementById('toggleCameraBtn').textContent = 'stop';
-  } else {
-    stopDrowsyDetection(video);
-    document.getElementById('toggleCameraBtn').textContent = 'start';
+  const FACE_API = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js';
+  const FIRESTORE = 'https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js';
+  const MODEL_URL = 'models';
+  const EYE_CLOSED_RATIO = 0.25;   // average eye height / width below this counts as closed
+  const CLOSED_MS = 2000;          // eyes closed this long triggers the alarm
+  const LOOP_MS = 600;             // delay between detections
+  const LOG_EVERY_MS = 30000;      // at most one Firestore log per 30 s
+
+  let on = false;
+  let starting = false;
+  let stream = null;
+  let timer = null;
+  let modelsReady = null;
+  let closedSince = 0;
+  let lastLog = 0;
+  let detectorOptions = null;
+
+  const video = () => $('driverCam');
+  const widget = () => $('camWidget');
+
+  function setStatus(text, cls) {
+    $('camStatus').textContent = text;
+    widget().classList.toggle('open', cls === 'open');
+    widget().classList.toggle('closed', cls === 'closed');
   }
 
-  isCameraOn = !isCameraOn;
-});
+  function setButton(active, label) {
+    const b = $('camBtn');
+    b.setAttribute('aria-pressed', String(active));
+    $('camBtnLabel').textContent = label;
+  }
 
-async function startDrowsyDetection() {
-  const video = document.getElementById('driverCam');
-  const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-  video.srcObject = stream;
-
-  await faceapi.nets.tinyFaceDetector.loadFromUri('/models');
-  await faceapi.nets.faceLandmark68Net.loadFromUri('/models');
-
-  const canvas = faceapi.createCanvasFromMedia(video);
-  document.body.appendChild(canvas);
-  canvas.style.position = 'absolute';
-  canvas.style.top = video.offsetTop + 'px';
-  canvas.style.left = video.offsetLeft + 'px';
-canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-  const displaySize = { width: video.width, height: video.height };
-  faceapi.matchDimensions(canvas, displaySize);
-
-  const beep = document.getElementById('drowsyBeep');
-  const alertBox = document.getElementById('drowsyAlertBox');
-
-  detectionInterval = setInterval(async () => {
-    const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
-      .withFaceLandmarks();
-
-    if (detection) {
-      const resized = faceapi.resizeResults(detection, displaySize);
-      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-      faceapi.draw.drawFaceLandmarks(canvas, resized);
-
-      const leftEye = detection.landmarks.getLeftEye();
-      const rightEye = detection.landmarks.getRightEye();
-
-      const isClosed = areEyesClosed(leftEye, rightEye);
-
-      if (isClosed) {
-        eyesClosedCounter++;
-        if (eyesClosedCounter >= 4) { // ~4 seconds if interval is 500ms
-          alertBox.style.display = 'block';
-          if (beep.paused) beep.play();
-          logDrowsyEvent(); // Log to Firebase
-        }
-      } else {
-        eyesClosedCounter = 0;
-        alertBox.style.display = 'none';
-        beep.pause();
-        beep.currentTime = 0;
-      }
+  function loadModels() {
+    if (!modelsReady) {
+      modelsReady = loadScript(FACE_API).then(() => Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL)
+      ])).then(() => {
+        detectorOptions = new faceapi.TinyFaceDetectorOptions({ inputSize: 128, scoreThreshold: 0.5 });
+      }).catch((e) => { modelsReady = null; throw e; });
     }
-  }, 500);
-}
-
-
-
-function stopDrowsyDetection(video) {
-  const stream = video.srcObject;
-  if (stream) {
-    stream.getTracks().forEach(track => track.stop());
+    return modelsReady;
   }
-  video.srcObject = null;
-  video.style.display = 'none';
 
-  clearInterval(detectionInterval);
-  document.getElementById('drowsyAlertBox').style.display = 'none';
-  eyesClosedCounter = 0;
-}
-
-function areEyesClosed(leftEye, rightEye) {
-  const getEyeRatio = (eye) => {
+  function eyeRatio(eye) {
     const vertical = Math.hypot(eye[1].x - eye[5].x, eye[1].y - eye[5].y);
     const horizontal = Math.hypot(eye[0].x - eye[3].x, eye[0].y - eye[3].y);
-    const ratio = vertical / horizontal;
-    return ratio;
-  };
-
-  const leftRatio = getEyeRatio(leftEye);
-  const rightRatio = getEyeRatio(rightEye);
-  const avgRatio = (leftRatio + rightRatio) / 2;
-
-  console.log("Eye ratio (height/width):", avgRatio.toFixed(3));
-
-  return avgRatio < 0.25; // You can adjust threshold here (0.25–0.30 works well)
-}
-
-
-
-// Firebase Logger for drowsy events
-function logDrowsyEvent() {
-  const user = firebase.auth().currentUser;
-  if (user) {
-    firebase.firestore().collection("drowsyEvents").add({
-      uid: user.uid,
-      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-      type: "Drowsiness Detected"
-    });
+    return vertical / horizontal;
   }
-}
+
+  function startAlarm() {
+    $('drowsyAlert').classList.add('active');
+    SR.sound.start('drowsy');
+    if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) {
+      navigator.vibrate([400, 150, 400]);
+    }
+    logEvent();
+  }
+
+  function stopAlarm() {
+    $('drowsyAlert').classList.remove('active');
+    SR.sound.stop();
+  }
+
+  async function logEvent() {
+    const now = Date.now();
+    if (now - lastLog < LOG_EVERY_MS) return;
+    lastLog = now;
+    try {
+      const user = firebase.auth().currentUser;
+      if (!user) return;
+      await loadScript(FIRESTORE);
+      await firebase.firestore().collection('drowsyEvents').add({
+        uid: user.uid,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+        type: 'Drowsiness Detected'
+      });
+    } catch (e) {
+      console.warn('Could not log drowsy event', e);
+    }
+  }
+
+  async function detectLoop() {
+    if (!on) return;
+    const v = video();
+    try {
+      if (!document.hidden && v.readyState >= 2) {
+        const result = await faceapi.detectSingleFace(v, detectorOptions).withFaceLandmarks(true);
+        if (!on) return;
+        if (!result) {
+          closedSince = 0;
+          stopAlarm();
+          setStatus('No face');
+        } else {
+          const ratio = (eyeRatio(result.landmarks.getLeftEye()) + eyeRatio(result.landmarks.getRightEye())) / 2;
+          if (ratio < EYE_CLOSED_RATIO) {
+            if (!closedSince) closedSince = Date.now();
+            setStatus('Eyes closed', 'closed');
+            if (Date.now() - closedSince >= CLOSED_MS) startAlarm();
+          } else {
+            closedSince = 0;
+            stopAlarm();
+            setStatus('Eyes open', 'open');
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Detection error', e);
+    }
+    timer = setTimeout(detectLoop, LOOP_MS);
+  }
+
+  async function start() {
+    if (starting || on) return;
+    starting = true;
+    setButton(true, 'Starting');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+        audio: false
+      });
+      video().srcObject = stream;
+      widget().classList.remove('hidden');
+      setStatus('Loading');
+      await loadModels();
+      on = true;
+      setButton(true, 'Stop');
+      setStatus('Searching');
+      detectLoop();
+    } catch (e) {
+      console.error('Camera start failed', e);
+      cleanup();
+      const denied = e && (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError');
+      const busy = e && e.name === 'NotReadableError';
+      toast(denied ? 'Camera permission denied.'
+        : busy ? 'The camera is busy. Stop the Dashcam first, or close other camera apps.'
+          : 'Could not start the drowsiness detector.', 'error', 4500);
+    } finally {
+      starting = false;
+    }
+  }
+
+  function cleanup() {
+    on = false;
+    clearTimeout(timer);
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    video().srcObject = null;
+    widget().classList.add('hidden');
+    widget().classList.remove('open', 'closed');
+    closedSince = 0;
+    stopAlarm();
+    setButton(false, 'Drowsy');
+  }
+
+  function toggle() {
+    if (on) cleanup(); else start();
+  }
+
+  window.addEventListener('pagehide', cleanup);
+  window.DrowsyCam = { toggle };
+})();

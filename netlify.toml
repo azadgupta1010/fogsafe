@@ -1,0 +1,35 @@
+[build]
+  publish = "."
+
+[functions]
+  directory = "netlify/functions"
+
+# /api/route and /api/ai are served by one function
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+# Files that never change are cached by the browser for a long time.
+# Pages and scripts are not listed here: the service worker always asks the network first.
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+# Never publish developer-only files
+[[redirects]]
+  from = "/.env"
+  to = "/404.html"
+  status = 404
+  force = true

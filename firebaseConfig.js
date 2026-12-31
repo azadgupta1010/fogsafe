@@ -1,4 +1,3 @@
-
 const firebaseConfig = {
   apiKey: "AIzaSyB4d-b6-cjBA7MHsubkqnnYUx4RIlZa26g",
   authDomain: "fog-safty.firebaseapp.com",
@@ -10,57 +9,18 @@ const firebaseConfig = {
   measurementId: "G-XXD83G2VJ3"
 };
 
-firebase.initializeApp(firebaseConfig);
-
-try {
-  const firebaseApp = firebase.initializeApp(firebaseConfig);
-} catch (err) {
-  if (!/already exists/.test(err.message)) {
-      console.error('Firebase initialization error', err.stack);
-  }
+// Initialise once. Each page loads only the Firebase modules it needs
+// (auth / database / firestore), so nothing here touches those modules.
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
 }
 
-// Optional if you plan to use these in other scripts
-const auth = firebase.auth();
-const db = firebase.firestore();
-
-
-// Google login
-function googleLogin() {
-  const provider = new firebase.auth.GoogleAuthProvider();
-  auth.signInWithPopup(provider)
-    .then(result => {
-      const user = result.user;
-      alert(`Google login successful! Welcome ${user.displayName}`);
-      // Do post-login stuff here (redirect, save user info, etc)
-    })
-    .catch(error => {
-      alert('Google login failed: ' + error.message);
-    });
-}
-
-// Facebook login
-function facebookLogin() {
-  const provider = new firebase.auth.FacebookAuthProvider();
-  auth.signInWithPopup(provider)
-    .then(result => {
-      const user = result.user;
-      alert(`Facebook login successful! Welcome ${user.displayName}`);
-    })
-    .catch(error => {
-      alert('Facebook login failed: ' + error.message);
-    });
-}
-
-// GitHub login
-function githubLogin() {
-  const provider = new firebase.auth.GithubAuthProvider();
-  auth.signInWithPopup(provider)
-    .then(result => {
-      const user = result.user;
-      alert(`GitHub login successful! Welcome ${user.displayName}`);
-    })
-    .catch(error => {
-      alert('GitHub login failed: ' + error.message);
-    });
+// Shared social sign-in used by the login and register pages.
+function socialLogin(providerName) {
+  const providers = {
+    google: () => new firebase.auth.GoogleAuthProvider(),
+    facebook: () => new firebase.auth.FacebookAuthProvider(),
+    github: () => new firebase.auth.GithubAuthProvider()
+  };
+  return firebase.auth().signInWithPopup(providers[providerName]());
 }

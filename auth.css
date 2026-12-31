@@ -1,0 +1,44 @@
+/* Styles shared by login, register and vehicle form */
+.logo-tile {
+  width: 64px; height: 64px; margin: 0 auto 12px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 35%, #ffffff, #cdf3f7);
+  display: grid; place-items: center;
+  box-shadow: 0 0 0 1px var(--line-strong), 0 6px 20px var(--accent-glow);
+}
+
+.small-text { font-size: 0.9rem; }
+
+.link-btn {
+  background: none; border: 0; color: var(--accent);
+  font-size: 0.9rem; padding: 4px; align-self: center;
+}
+
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.8rem; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+.social { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.social-btn {
+  min-height: 44px; border-radius: 10px;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--line);
+  font-size: 0.85rem; font-weight: 600;
+  transition: border-color .15s, background .15s;
+}
+.social-btn:hover { border-color: var(--line-strong); background: rgba(255,255,255,0.09); }
+.social-btn:disabled { opacity: .5; }
+
+.strength { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.strength i { display: block; height: 100%; width: 0; transition: width .25s, background .25s; }
+
+.check { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+.field-error { font-size: 0.8rem; color: #ff8a96; margin-top: 4px; }
+
+.shake { animation: shake .4s; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}

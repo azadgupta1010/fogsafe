@@ -2,460 +2,159 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Fog Safety - User Profile</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      font-family: 'Segoe UI', sans-serif;
-      background-image: url('background.png');
-      background-size: cover;
-      background-repeat: no-repeat;
-      background-position: center center;
-      background-attachment: fixed;
-      color: white;
-    }
-
-    .overlay {
-      background-color: rgba(0, 0, 0, 0.6);
-      min-height: 100vh;
-      padding: 20px;
-    }
-
-    .container {
-      max-width: 800px;
-      margin: 40px auto;
-      padding: 20px;
-    }
-
-    .card {
-      background: rgba(28, 28, 28, 0.8);
-      border-radius: 12px;
-      padding: 20px;
-      margin-bottom: 20px;
-      box-shadow: 0 0 20px rgba(0,255,255,0.1);
-      backdrop-filter: blur(10px);
-    }
-
-    .card h2 {
-      margin-top: 0;
-      color: #00ffff;
-    }
-    .profile-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-top: 20px;
-}
-
-.profile-photo-wrapper {
-  position: relative;
-  width: 130px;
-  height: 130px;
-  border-radius: 50%;
-  overflow: hidden;
-  cursor: pointer;
-  box-shadow: 0 0 12px #00ffff80;
-  transition: transform 0.2s ease;
-}
-
-.profile-photo-wrapper:hover {
-  transform: scale(1.05);
-}
-
-.profile-photo {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-}
-
-.overlay-text {
-  position: absolute;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  width: 100%;
-  text-align: center;
-  color: #00ffff;
-  font-size: 14px;
-  padding: 5px;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.profile-photo-wrapper:hover .overlay-text {
-  opacity: 1;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-.setting-toggle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 12px 0;
-}
-
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 44px;
-  height: 24px;
-}
-
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.slider {
-  position: absolute;
-  cursor: pointer;
-  background-color: #ccc;
-  border-radius: 24px;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  transition: .4s;
-}
-
-.slider:before {
-  position: absolute;
-  content: "";
-  height: 18px;
-  width: 18px;
-  border-radius: 50%;
-  background-color: white;
-  left: 3px;
-  bottom: 3px;
-  transition: .4s;
-}
-
-.switch input:checked + .slider {
-  background-color: #00ffff;
-}
-
-.switch input:checked + .slider:before {
-  transform: translateX(20px);
-}
-
-/* Language Dropdown */
-.language-select-wrapper {
-  margin-top: 20px;
-  position: relative;
-  max-width: 250px;
-}
-
-.custom-select {
-  background: #222;
-  border: 1px solid #00ffff;
-  color: #00ffff;
-  padding: 10px;
-  border-radius: 8px;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.language-options {
-  display: none;
-  flex-direction: column;
-  position: absolute;
-  width: 100%;
-  background-color: #111;
-  border: 1px solid #00ffff;
-  border-top: none;
-  z-index: 10;
-}
-
-.language-options div {
-  padding: 10px;
-  cursor: pointer;
-  color: #00ffff;
-  border-top: 1px solid #00ffff33;
-}
-
-.language-options div:hover {
-  background-color: #00ffff22;
-}
-
-.custom-select.open + .language-options {
-  display: flex;
-}
-
-
-
-
-
-
-
-
-
-
-
-    .btn {
-      background-color: #00ffff;
-      border: none;
-      color: #000;
-      padding: 10px 20px;
-      border-radius: 6px;
-      cursor: pointer;
-      margin-top: 10px;
-      font-weight: bold;
-    }
-
-    .btn:hover {
-      background-color: #00dddd;
-    }
-
-    label {
-      display: block;
-      margin: 10px 0;
-    }
-
-    input[type="checkbox"] {
-      margin-left: 10px;
-    }
-
-    textarea {
-      background-color: #111;
-      border: 1px solid #00ffff;
-      color: #fff;
-      border-radius: 8px;
-      resize: vertical;
-    }
-
-   
-  .input-field {
-  width: 100%;
-  padding: 10px;
-  margin-top: 8px;
-  margin-bottom: 12px;
-  border: 1px solid #ccc;
-  border-radius: 10px;
-  font-size: 16px;
-  background-color: rgba(0, 0, 0, 0.8);
- color: white; /* ✅ Added this line */
-}
-
-.btn {
-  padding: 10px 20px;
-  background: #2196f3;
-  border: none;
-  border-radius: 10px;
-  color: white;
-  font-size: 16px;
-  cursor: pointer;
-  transition: 0.3s;
-}
-
-.btn:hover {
-  background: #0b7dda;
-}
-
-    
-
-    .modal {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background-color: rgba(0, 0, 0, 0.8);
-      justify-content: center;
-      align-items: center;
-      z-index: 1000;
-    }
-
-    .modal-content {
-      background-color:rgba(0, 0, 0, 0.8);
-     
-      padding: 20px;
-      border-radius: 10px;
-      max-width: 400px;
-      width: 100%;
-      color: white;
-    }
-
-    .modal-content input, .modal-content button {
-      width: 100%;
-      margin-bottom: 10px;
-    }
-
-    .modal-content input {
-      padding: 10px;
-      border-radius: 6px;
-      border: 1px solid #00ffff;
-      background-color: #111;
-      color: white;
-    }
-
-    .close {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      color: white;
-      font-size: 20px;
-      cursor: pointer;
-    }
-
-  </style>
-
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
-  <script src="firebaseConfig.js"></script>
-  <script src="UserDetailPage.js"></script>
-</head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Profile | Safe Raahi</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" sizes="180x180" href="logo icon.png">
-  <meta name="theme-color" content="#00ffff">
+  <link rel="icon" href="img/logo-96.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/logo-192.png">
+  <meta name="theme-color" content="#031318">
   <meta name="application-name" content="Safe Raahi">
   <meta name="apple-mobile-web-app-title" content="Safe Raahi">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="profile.css">
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script defer src="firebaseConfig.js"></script>
+  <script defer src="common.js"></script>
+  <script defer src="UserDetailPage.js"></script>
+</head>
+<body>
+  <div class="bg"></div>
 
-<div class="container">
-  <!-- Profile Info -->
-  <div class="card">
-    <h2>👤 User Profile</h2>
+  <header class="topbar">
+    <a class="icon-btn" href="index.html" aria-label="Back to map">←</a>
+    <h1>Profile and settings</h1>
+  </header>
 
-    <div class="profile-container">
-        <div class="profile-photo-wrapper" onclick="document.getElementById('profileUpload').click()">
-          <img id="profileImage" src="default.png" alt="Profile Photo" class="profile-photo">
-          <div class="overlay-text">Click to change</div>
+  <main class="container">
+    <!-- Profile hero -->
+    <section class="panel-card hero-card" aria-label="Your profile">
+      <button class="avatar" id="avatarBtn" type="button" aria-label="Change profile photo">
+        <img id="profileImage" alt="Profile photo" width="96" height="96">
+        <span>Change</span>
+      </button>
+      <input type="file" id="profileUpload" aria-label="Choose profile photo" accept="image/*" hidden>
+      <h2 id="profileName">Driver</h2>
+      <p class="muted" id="profileEmail"></p>
+      <p class="chip-line"><i data-icon="phone" data-size="16"></i><span id="profilePhone">Not added</span></p>
+      <div class="btn-row center">
+        <button class="btn small" id="editBtn" type="button">Edit profile</button>
+        <button class="btn small danger" id="logoutBtn" type="button">Logout</button>
+      </div>
+    </section>
+
+    <!-- Vehicle -->
+    <section class="panel-card" aria-labelledby="hVehicle">
+      <h3 id="hVehicle"><i data-icon="car" data-size="18"></i>My vehicle</h3>
+      <div class="vehicle-line">
+        <img id="vehicleImg" alt="" width="84" height="56" hidden>
+        <div>
+          <b id="profileVehicle">Not added</b>
+          <small class="muted" id="vehicleKind"></small>
         </div>
-        <input type="file" id="profileUpload" accept="image/*" onchange="updateProfilePic(event)" hidden>
+        <a class="btn small ghost" href="vehicleInput.html">Change</a>
       </div>
-      
-    <p><strong>Name:</strong> <span id="profileName">Azad Gupta</span></p>
-    <p><strong>Email:</strong> <span id="profileEmail">azad@example.com</span></p>
-    <p><strong>Phone:</strong> <span id="profilePhone">+91-9876543210</span></p>
-    <p><strong>Vehicle:</strong> <span id="profileVehicle">DL8CAF1234 - Sedan</span></p>
-    <button class="btn" onclick="editProfile()">Edit Profile</button>
-    <button class="btn" onclick="logout()">Logout</button>
-  </div>
+    </section>
 
-  <!-- App Settings -->
-  <div class="card settings">
-    <h2>⚙️ Settings</h2>
-  
-    <!-- Custom Styled Switches -->
-    <div class="setting-toggle">
-      <span>Enable Dark Mode</span>
-      <label class="switch">
-        <input type="checkbox" id="darkModeToggle" onchange="toggleSetting('darkMode', this.checked)">
-        <span class="slider"></span>
-      </label>
-    </div>
-  
-    <div class="setting-toggle">
-      <span>Notification Sound</span>
-      <label class="switch">
-        <input type="checkbox" id="notificationSoundToggle" onchange="toggleSetting('notificationSound', this.checked)">
-        <span class="slider"></span>
-      </label>
-    </div>
-  
-    <div class="setting-toggle">
-      <span>Auto Update Location</span>
-      <label class="switch">
-        <input type="checkbox" id="autoUpdateToggle" checked onchange="toggleSetting('autoUpdate', this.checked)">
-        <span class="slider"></span>
-      </label>
-    </div>
-  
-    <!-- Language Dropdown -->
-    <div class="language-select-wrapper">
-      <span>Select Language:</span>
-      <div class="custom-select" onclick="toggleLanguageDropdown()">
-        <span id="selectedLanguage">English</span>
-        <div class="arrow">&#9662;</div>
+    <!-- Aks -->
+    <section class="panel-card" aria-labelledby="hAks">
+      <h3 id="hAks"><i data-icon="sparkles" data-size="18"></i>Aks assistant</h3>
+      <div class="setting">
+        <div><b>Hey Aks</b><small>Start Aks by voice on the map. Needs the microphone.</small></div>
+        <label class="switch"><input type="checkbox" id="wakeToggle" aria-label="Hey Aks voice start"><span class="slider"></span></label>
       </div>
-      <div class="language-options" id="languageOptions">
-        <div onclick="changeLanguage('en')">English</div>
-        <div onclick="changeLanguage('es')">Spanish</div>
-        <div onclick="changeLanguage('fr')">French</div>
-        <div onclick="changeLanguage('de')">German</div>
+      <p class="muted small sub-head">Trip costs. Aks uses these to work out fuel cost and toll for each route.</p>
+      <div class="setting">
+        <div><b>Mileage</b><small id="mileageHint">Kilometres per litre</small></div>
+        <div class="field num"><input type="number" id="costMileage" min="1" max="100" step="0.5" inputmode="decimal" aria-label="Mileage in km per litre"></div>
       </div>
-    </div>
+      <div class="setting">
+        <div><b>Fuel price</b><small>Rupees per litre</small></div>
+        <div class="field num"><input type="number" id="costFuel" min="1" max="300" step="1" inputmode="decimal" aria-label="Fuel price in rupees per litre"></div>
+      </div>
+      <div class="setting">
+        <div><b>FASTag Annual Pass</b><small>I already have one</small></div>
+        <label class="switch"><input type="checkbox" id="costPass" aria-label="I have a FASTag Annual Pass"><span class="slider"></span></label>
+      </div>
+    </section>
+
+    <!-- Dashcam -->
+    <section class="panel-card" aria-labelledby="hDash">
+      <h3 id="hDash"><i data-icon="camera" data-size="18"></i>Dashcam</h3>
+      <div class="setting">
+        <div><b>Keep last</b><small>Older video is deleted automatically (1 to 120 min)</small></div>
+        <div class="field num"><input type="number" id="pDashMin" min="1" max="120" step="1" inputmode="numeric" aria-label="Minutes of video to keep"></div>
+      </div>
+      <div class="setting">
+        <div><b>Quality</b><small>Higher quality uses more storage</small></div>
+        <div class="field"><select id="pDashQuality" aria-label="Video quality"><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></div>
+      </div>
+      <div class="setting">
+        <div><b>Record sound</b><small>Needs the microphone</small></div>
+        <label class="switch"><input type="checkbox" id="pDashAudio" aria-label="Record sound"><span class="slider"></span></label>
+      </div>
+      <div class="setting">
+        <div><b>Save on impact</b><small>Locks the clip after a hard hit</small></div>
+        <label class="switch"><input type="checkbox" id="pDashCrash" aria-label="Save clip on impact"><span class="slider"></span></label>
+      </div>
+      <div class="setting">
+        <div><b>Auto-start with navigation</b><small>Records when you press Start on a route</small></div>
+        <label class="switch"><input type="checkbox" id="pDashAuto" aria-label="Start dashcam with navigation"><span class="slider"></span></label>
+      </div>
+    </section>
+
+    <!-- Alerts & privacy -->
+    <section class="panel-card" aria-labelledby="hAlerts">
+      <h3 id="hAlerts"><i data-icon="shield" data-size="18"></i>Alerts and privacy</h3>
+      <div class="setting">
+        <div><b>Alert sound</b><small>Play a beep when a vehicle is close</small></div>
+        <label class="switch"><input type="checkbox" id="notificationSoundToggle" aria-label="Alert sound"><span class="slider"></span></label>
+      </div>
+      <div class="setting">
+        <div><b>Share my location</b><small>Lets nearby drivers see you and get warned</small></div>
+        <label class="switch"><input type="checkbox" id="autoUpdateToggle" aria-label="Share my location"><span class="slider"></span></label>
+      </div>
+    </section>
+
+    <!-- Help -->
+    <section class="panel-card" aria-labelledby="hHelp">
+      <h3 id="hHelp"><i data-icon="book" data-size="18"></i>Help</h3>
+      <ul class="help">
+        <li><i data-icon="pin"></i><span>Search a place, tap Directions, pick a route, then Start. Use + to add stops.</span></li>
+        <li><i data-icon="car"></i><span>Choose Car or Bike above the route. Traffic shows on each route option.</span></li>
+        <li><i data-icon="sos"></i><span>Emergency calls 112, shares your location or reports a breakdown.</span></li>
+        <li><i data-icon="eye"></i><span>Turn on the Drowsy camera and keep your face in view.</span></li>
+        <li><i data-icon="camera"></i><span>Dashcam keeps the last few minutes of video and saves them when you ask or after a hard impact.</span></li>
+        <li><i data-icon="sparkles"></i><span>Say "Hey Aks" to plan a route by voice. Turn it on above.</span></li>
+      </ul>
+      <a class="btn small ghost" href="about.html">About Safe Raahi</a>
+    </section>
+
+    <!-- Feedback -->
+    <section class="panel-card" aria-labelledby="hFeed">
+      <h3 id="hFeed">Feedback</h3>
+      <form class="stack" id="feedbackForm">
+        <div class="field"><input type="text" id="feedbackName" aria-label="Your name" placeholder="Your name" autocomplete="name"></div>
+        <div class="field"><input type="email" id="feedbackEmail" aria-label="Your email" placeholder="Your email" autocomplete="email"></div>
+        <div class="field"><textarea id="feedbackMessage" rows="4" aria-label="How can we improve?" placeholder="How can we improve?" required></textarea></div>
+        <button class="btn" type="submit" id="feedbackBtn"><span class="spinner"></span><span class="label">Send feedback</span></button>
+      </form>
+    </section>
+  </main>
+  <!-- Edit profile -->
+  <div class="sheet-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <form class="sheet stack" id="profileForm">
+      <h3 id="editTitle">Edit profile</h3>
+      <div class="field"><input type="text" id="editName" aria-label="Name" placeholder="Name" autocomplete="name" maxlength="60"></div>
+      <div class="field"><input type="tel" id="editPhone" aria-label="Phone" placeholder="Phone" autocomplete="tel" inputmode="tel" maxlength="20"></div>
+      <button class="btn" type="submit" id="saveBtn"><span class="spinner"></span><span class="label">Save</span></button>
+      <button class="btn ghost" type="button" id="cancelEdit">Cancel</button>
+    </form>
   </div>
-  
-
-  <!-- Trip History 
-  <div class="card">
-    <h2>🧭 Trip History</h2>
-    <ul>
-      <li>Delhi → Agra (2 hrs 15 mins)</li>
-      <li>Agra → Jaipur (3 hrs 40 mins)</li>
-      <li>Jaipur → Delhi (4 hrs)</li>
-    </ul>
-  </div>-->
-
-  <!-- Help Section -->
-  <div class="card">
-    <h2>❓ Help & Guide</h2>
-    <p>Need help using the app?</p>
-    <ul>
-      <li>📍 Allow GPS access to enable live location tracking.</li>
-      <li>🚨 SOS button alerts your emergency contacts with location.</li>
-      <li>📝 Edit your profile from the profile section above.</li>
-      <li>🎛️ Customize app settings using the toggles.</li>
-    </ul>
-    <button class="btn" onclick="alert('Redirecting to detailed help page...')">More Help</button>
-  </div>
-
-  <div class="card">
-    <h2>ℹ️ About This App</h2>
-    <p>Learn more about the Fog Safety System, its features, and how it helps you stay safe in foggy driving conditions.</p>
-    <a href="about.html" class="btn">Read About</a>
-  </div>
-
-  <!-- Feedback Section -->
-  <div class="card">
-    <h2>📝 Feedback</h2>
-    <p>Tell us how we can improve!</p>
-    <input type="text" id="feedbackName" placeholder="Your Name" class="input-field" />
-  <input type="email" id="feedbackEmail" placeholder="Your Email" class="input-field" />
-  <textarea rows="4" id="feedbackMessage" placeholder="Your feedback..." class="input-field"></textarea>
-  <button class="btn" onclick="submitFeedback()">Submit</button>
-</div>
-
-
-<!-- Modal for Editing Profile -->
-<div class="modal" id="profileModal">
-  <div class="modal-content">
-    <span class="close" onclick="closeModal()">&times;</span>
-    <h2>Edit Profile</h2>
-    <input type="text" id="editName" placeholder="Enter Name">
-    <input type="email" id="editEmail" placeholder="Enter Email">
-    <input type="text" id="editPhone" placeholder="Enter Phone">
-    <input type="text" id="editVehicle" placeholder="Enter Vehicle">
-    <button class="btn" onclick="saveProfile()">Save</button>
-  </div>
-</div>
-
-
-
 </body>
 </html>

@@ -1,230 +1,76 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
-  <script src="firebaseConfig.js"></script>
-  <title>Enter Vehicle Info</title>
-  <style>
-
-    /* Root Theme Variables */
-
-/* Splash Screen Container */
-
-  /* Splash Screen */
-  #splashScreen {
-    position: fixed;
-    top: 0;
-    left: 0;
-    height: 100vh;
-    width: 100vw;
-    background-color: #000;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 9999;
-    animation: fadeOut 2s ease-in-out 1s forwards;
-    overflow: hidden;
-  }
-
-  .splash-content {
-    text-align: center;
-    animation: zoomIn 0s ease-in-out;
-  }
-
-  .splash-content img {
-    height: 100vh;
-    object-fit: contain;
-  }
-
-  .splash-content h1 {
-    color: cyan;
-    font-size: 2.5rem;
-    font-weight: bold;
-    text-shadow: 0 0 10px #00ffff;
-  }
-
-  @keyframes zoomIn {
-    from { transform: scale(0); opacity: 0; }
-    to { transform: scale(1); opacity: 1; }
-  }
-
-  @keyframes fadeOut {
-    to { opacity: 0; visibility: hidden; }
-  }
-
-  body {
-    margin: 0;
-    font-family: 'Segoe UI', sans-serif;
-    background-image: url('background.png');
-    background-size: cover;
-    background-repeat: no-repeat;
-    background-position: center center;
-    background-attachment: fixed;
-    color: rgb(232, 223, 223);
-    height: 100vh;
-    overflow: hidden; /* Prevents scroll */
-    display: flex;
-    justify-content: center;
-    align-items: center;
-  }
-
-  .form-container {
-    background-color: rgba(0, 0, 0, 0.6);
-    padding: 4vh 4vw;
-    border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    text-align: center;
-    width: 90%;
-    max-width: 400px;
-    box-sizing: border-box;
-  }
-
-  input {
-    padding: 12px;
-    margin: 10px 0;
-    width: 100%;
-    border: none;
-    border-radius: 8px;
-    font-size: 16px;
-  }
-
-  .vehicle-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr); /* Two columns */
-  gap: 16px;
-  margin: 20px 0;
-}
-
-.vehicle-card {
-  background-color: #060616;
-  border-radius: 16px;
-  
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
-  transition: transform 0.3s, box-shadow 0.3s;
-  cursor: pointer;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100px; /* Fixed box height for uniformity */
-}
-.vehicle-card img {
-  width: 100%;
-  height: 100px;
-  object-fit: cover ;
-  display: block;
-  margin: 0 auto;
-
-}
-
-
-  .vehicle-card.selected {
-    box-shadow: 0 0 15px #00ffff;
-    transform: scale(1.05);
-  }
-
-
-  @media screen and (max-width: 480px) {
-  .vehicle-grid {
-    grid-template-columns: repeat(2, 1fr); /* still two per row */
-    gap: 12px;
-  }
-
-  .vehicle-card {
-    height: 90px;
-  }
-
-  .vehicle-card img {
-    width: 70%;
-    height: 70%;
-  }
-}
-
-  button {
-    padding: 12px;
-    width: 100%;
-    font-size: 16px;
-    border: none;
-    border-radius: 8px;
-    background-color: #00bcd4;
-    color: white;
-    cursor: pointer;
-  }
-
-  button:hover {
-    background-color: #0097a7;
-  }
-
-  @media screen and (max-width: 480px) {
-    .form-container {
-      padding: 5vw;
-    }
-
-    .splash-content h1 {
-      font-size: 1.8rem;
-    }
-
-    input, button {
-      font-size: 14px;
-      padding: 10px;
-    }
-
-    .vehicle-card img {
-      max-height: 60px;
-    }
-  }
-  #vehicleNumber {
-  text-transform: uppercase;
-}
-
-
-
-  </style>
- <script src="vehicleInput.js"></script>
-</head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Your Vehicle | Safe Raahi</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" sizes="180x180" href="logo icon.png">
-  <meta name="theme-color" content="#00ffff">
+  <link rel="icon" href="img/logo-96.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/logo-192.png">
+  <meta name="theme-color" content="#031318">
   <meta name="application-name" content="Safe Raahi">
   <meta name="apple-mobile-web-app-title" content="Safe Raahi">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <div class="splash-content">
-      <img src="logo.png" alt="Safe Raahi Logo">
-    </div>
-  </div>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="auth.css">
+  <style>
+    .vehicle-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .vehicle-option { position: relative; display: block; cursor: pointer; }
+    .vehicle-option input { position: absolute; opacity: 0; inset: 0; }
+    .vehicle-option .tile {
+      display: block; overflow: hidden; border-radius: 14px;
+      border: 2px solid var(--line); background: var(--surface-solid);
+      transition: border-color .15s, box-shadow .15s, transform .15s;
+    }
+    .vehicle-option img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+    .vehicle-option .name { display: block; text-align: center; padding: 8px 0; font-weight: 600; font-size: 0.9rem; }
+    .vehicle-option input:checked + .tile {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+      transform: translateY(-2px);
+    }
+    .vehicle-option input:focus-visible + .tile { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #vehicleNumber { text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+  </style>
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script defer src="firebaseConfig.js"></script>
+  <script defer src="common.js"></script>
+  <script defer src="vehicleInput.js"></script>
+</head>
+<body>
+  <div class="bg"></div>
+  <main class="page">
+    <form class="card stack" id="vehicleForm" novalidate>
+      <div class="center">
+        <h2>Your vehicle</h2>
+        <p class="muted">Other drivers nearby see this when you are close</p>
+      </div>
 
-  <div class="form-container">
-    <h2>Vehicle Information</h2>
-   <form onsubmit="return validateVehicleNumber()">
-    <input 
-      type="text" 
-      id="vehicleNumber" 
-      placeholder="Vehicle Number (HR 35 V 8754)" 
-      pattern="^[A-Z]{2}\s\d{2}\s[A-Z]{1}\s\d{4}$" 
-      title="Format: HR 35 V 8754" 
-      required
-    >
-    <div class="vehicle-grid" id="vehicleGrid">
-      <div class="vehicle-card" onclick="selectVehicle('car', this)">
-        <img src="car.jpg" alt="Car">
+      <div>
+        <div class="field">
+          <input type="text" id="vehicleNumber" aria-label="Vehicle number" placeholder="HR 35 V 8754" maxlength="14"
+                 autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        </div>
+        <div class="hint">Format: HR 35 V 8754</div>
+        <div class="field-error hidden" id="numberError">Enter the number like HR 35 V 8754.</div>
       </div>
-      <div class="vehicle-card" onclick="selectVehicle('bus', this)">
-        <img src="bus.jpg" alt="Bus">
-      </div>
-      <div class="vehicle-card" onclick="selectVehicle('truck', this)">
-        <img src="truck.jpg" alt="Truck">
-      </div>
-      <div class="vehicle-card" onclick="selectVehicle('bike', this)">
-        <img src="bike.jpg" alt="Bike">
-      </div>
-    </div>
 
-    <button onclick="submitVehicleInfo()">Submit</button>
-  </div>
+      <fieldset class="stack" style="border:0">
+        <legend class="muted" style="margin-bottom:8px">Vehicle type</legend>
+        <div class="vehicle-grid">
+          <label class="vehicle-option"><input type="radio" name="vtype" value="car"><span class="tile"><img src="img/car.jpg" alt="" width="480" height="320"><span class="name">Car</span></span></label>
+          <label class="vehicle-option"><input type="radio" name="vtype" value="bus"><span class="tile"><img src="img/bus.jpg" alt="" width="480" height="320"><span class="name">Bus</span></span></label>
+          <label class="vehicle-option"><input type="radio" name="vtype" value="truck"><span class="tile"><img src="img/truck.jpg" alt="" width="480" height="320"><span class="name">Truck</span></span></label>
+          <label class="vehicle-option"><input type="radio" name="vtype" value="bike"><span class="tile"><img src="img/bike.jpg" alt="" width="480" height="320"><span class="name">Bike</span></span></label>
+        </div>
+        <div class="field-error hidden" id="typeError">Choose your vehicle type.</div>
+      </fieldset>
+
+      <button type="submit" class="btn"><span class="label">Start driving</span></button>
+    </form>
+  </main>
 </body>
 </html>

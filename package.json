@@ -1,5 +1,8 @@
 {
-  "dependencies": {
-    "firebase": "^11.7.3"
-  }
+    "dependencies":  {
+                         "firebase":  "^11.7.3"
+                     },
+    "scripts":  {
+                    "dev":  "node devserver.js"
+                }
 }

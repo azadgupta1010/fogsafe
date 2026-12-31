@@ -1,190 +1,73 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Safe Raahi | Fog Safety System</title>
+  <meta name="description" content="Safe Raahi warns you about nearby vehicles in fog, detects drowsiness and finds fuel and EV charging.">
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" sizes="180x180" href="logo icon.png">
-  <meta name="theme-color" content="#00ffff">
+  <link rel="icon" href="img/logo-96.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/logo-192.png">
+  <meta name="theme-color" content="#031318">
   <meta name="application-name" content="Safe Raahi">
   <meta name="apple-mobile-web-app-title" content="Safe Raahi">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet"/>
+  <link rel="preload" as="image" href="img/bg.jpg">
+  <link rel="stylesheet" href="theme.css">
   <style>
-    :root {
-      --primary: #00bcd4;
-      --primary-dark: #007d8b;
-      --bg: #0d1b2a;
-      --text: #ffffff;
+    .logo-tile {
+      width: 84px; height: 84px; margin: 0 auto 14px;
+      border-radius: 22px;
+      background: radial-gradient(circle at 50% 35%, #ffffff, #cdf3f7);
+      display: grid; place-items: center;
+      box-shadow: 0 0 0 1px var(--line-strong), 0 8px 26px var(--accent-glow);
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      font-family: 'Poppins', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      overflow-x: hidden;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      background: url('background.png') center/cover fixed no-repeat;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-      position: relative;
-    }
-
-    .container {
-      background: rgba(13, 27, 42, 0.92);
-      padding: 1.5rem;
-      border-radius: 20px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-      width: 100%;
-      max-width: 400px;
-      text-align: center;
-      animation: fadeIn 2s ease forwards;
-    }
-
-    @keyframes fadeIn {
-      from {opacity: 0; transform: translateY(20px);}
-      to {opacity: 1; transform: translateY(0);}
-    }
-
-    .logo {
-      width: 75px;
-      height: 75px;
-      border-radius: 15px;
-      margin-bottom: 1rem;
-      border: 3px solid var(--primary);
-    }
-
-    h1 {
-      font-size: 1.8rem;
-      color: var(--primary);
-      margin-bottom: 0.4rem;
-    }
-
-    p {
-      font-size: 0.95rem;
-      color: #cfd8dc;
-      margin-bottom: 1.2rem;
-    }
-
-    .btn {
-      width: 100%;
-      padding: 0.9rem;
-      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-      color: white;
-      font-weight: 600;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      font-size: 1rem;
-    }
-
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 5px 15px rgba(0, 188, 212, 0.4);
-    }
-
-    .features {
-      margin-top: 1.8rem;
-      text-align: left;
-    }
-
-    .features h2 {
-      font-size: 1.1rem;
-      color: var(--primary);
-      margin-bottom: 0.6rem;
-    }
-
-    .features ul {
-      list-style: none;
-      padding-left: 0;
-    }
-
+    .logo-tile img { width: 66px; height: 66px; }
+    .hero h1 { font-size: 1.9rem; color: var(--accent); }
+    .hero p { color: var(--muted); margin-top: 6px; }
+    .features { list-style: none; display: grid; gap: 10px; margin: 6px 0 4px; }
     .features li {
-      margin-bottom: 0.4rem;
-      padding-left: 1.2rem;
-      position: relative;
-      font-size: 0.95rem;
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px; border-radius: 12px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--line);
+      font-size: 0.95rem; text-align: left;
     }
-
-    .features li::before {
-      content: "✓";
-      color: var(--primary);
-      position: absolute;
-      left: 0;
+    .features .ico {
+      flex: none; width: 38px; height: 38px; border-radius: 10px;
+      display: grid; place-items: center; font-size: 1.2rem;
+      background: rgba(34,224,234,0.12); color: var(--accent);
     }
-
-    .footer {
-      margin-top: 1.8rem;
-      font-size: 0.75rem;
-      color: #90a4ae;
-      text-align: center;
-    }
-
-    /* Extra responsive tweaks */
-    @media (max-width: 480px) {
-      .container { padding: 1rem; }
-      h1 { font-size: 1.5rem; }
-      p, .features li { font-size: 0.9rem; }
-      .btn { font-size: 0.95rem; padding: 0.8rem; }
-      .logo { width: 65px; height: 65px; }
-    }
-
-    @media (max-width: 360px) {
-      h1 { font-size: 1.3rem; }
-      p { font-size: 0.85rem; }
-      .features h2 { font-size: 1rem; }
-      .features li { font-size: 0.85rem; }
-      .btn { font-size: 0.9rem; padding: 0.7rem; }
-    }
+    .features b { display: block; font-weight: 600; }
+    .features small { color: var(--muted); }
+    .footer { margin-top: 6px; font-size: 0.75rem; color: var(--muted); text-align: center; }
   </style>
 </head>
 <body>
+  <div class="bg"></div>
+  <main class="page">
+    <section class="card stack center">
+      <div class="hero">
+        <div class="logo-tile"><img src="img/logo-192.png" alt="Safe Raahi logo" width="66" height="66"></div>
+        <h1>Safe Raahi</h1>
+        <p>India's smart fog safety system for safer highway travel</p>
+      </div>
 
-  <div class="container">
-    <img src="logo icon.png" alt="Safe Raahi Logo" class="logo" />
-    <h1>Safe Raahi</h1>
-    <p>India's Smart Fog Safety System<br/>for Safer Highway Travel</p>
-
-    <button class="btn" onclick="goToApp()">Login to Continue</button>
-
-    <div class="features">
-      <h2>Why Safe Raahi?</h2>
-      <ul>
-      <!--  <li>Real-time vehicle tracking</li>-->
-        <li>Fog proximity alerts</li>
-        <li>Drowsy driver detection</li>
-         <li>Petrol pump & EV charging finder</li>
-        <li>Emergency SOS & service button</li>
-       
-        
+      <ul class="features">
+        <li><span class="ico"><i data-icon="alert" data-size="22"></i></span><span><b>Fog proximity alerts</b><small>Warns you when another Safe Raahi vehicle is within 1 km</small></span></li>
+        <li><span class="ico"><i data-icon="sparkles" data-size="22"></i></span><span><b>Aks, your AI co-driver</b><small>Say "Hey Aks" for the best route with live traffic, tolls and cost</small></span></li>
+        <li><span class="ico"><i data-icon="eye" data-size="22"></i></span><span><b>Drowsy driver detection</b><small>Camera alert when your eyes stay closed</small></span></li>
+        <li><span class="ico"><i data-icon="camera" data-size="22"></i></span><span><b>Dashcam</b><small>Keeps the last few minutes of video and saves it when it matters</small></span></li>
+        <li><span class="ico"><i data-icon="fuel" data-size="22"></i></span><span><b>Fuel and EV charging</b><small>Find petrol pumps and chargers nearby</small></span></li>
+        <li><span class="ico"><i data-icon="sos" data-size="22"></i></span><span><b>Emergency help</b><small>Call 112, share your location or report a breakdown</small></span></li>
       </ul>
-    </div>
 
-    <div class="footer">
-      © 2025 Safe Raahi. All rights reserved.
-    </div>
-  </div>
-
-  <script>
-    function goToApp() {
-      window.location.href = "login.html";
-    }
-  </script>
-
+      <a class="btn" href="login.html">Login to continue</a>
+      <a class="btn ghost" href="register.html">Create an account</a>
+      <p class="footer">© 2025 Safe Raahi. All rights reserved.</p>
+    </section>
+  </main>
+  <script src="common.js" defer></script>
 </body>
 </html>

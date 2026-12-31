@@ -1,147 +1,100 @@
-    // Password strength checker
-    function checkPasswordStrength(password) {
-      const strength = {
-        0: { color: '#ff4444', width: '20%' },
-        1: { color: '#ff4444', width: '40%' },
-        2: { color: '#ffbb33', width: '60%' },
-        3: { color: '#00C851', width: '80%' },
-        4: { color: '#00C851', width: '100%' }
-      };
-      
-      let score = 0;
-      if (password.length >= 8) score++;
-      if (password.match(/[A-Z]/)) score++;
-      if (password.match(/[0-9]/)) score++;
-      if (password.match(/[^A-Za-z0-9]/)) score++;
-      
-      return strength[Math.min(score, 4)];
+(function () {
+  'use strict';
+  const { $, setLoading, friendlyAuthError } = SR;
+  const form = $('registerForm');
+  const btn = $('registerBtn');
+  const errBox = $('formError');
+
+  function showError(msg) {
+    errBox.textContent = msg;
+    errBox.classList.remove('hidden');
+    form.classList.remove('shake');
+    void form.offsetWidth;
+    form.classList.add('shake');
+  }
+  function clearError() { errBox.classList.add('hidden'); }
+
+  // Vehicle already set up on this account -> go straight to the map, otherwise ask once
+  function goNext(user) {
+    location.replace(SR.vehicle.activate(user.uid) ? 'index.html' : 'vehicleInput.html');
+  }
+
+  // Password strength: length, upper case, digit, symbol
+  function strength(pw) {
+    let s = 0;
+    if (pw.length >= 8) s++;
+    if (/[A-Z]/.test(pw)) s++;
+    if (/[0-9]/.test(pw)) s++;
+    if (/[^A-Za-z0-9]/.test(pw)) s++;
+    return s;
+  }
+  const levels = [
+    { w: '12%', c: '#ff4d5e' },
+    { w: '35%', c: '#ff4d5e' },
+    { w: '60%', c: '#ffb020' },
+    { w: '80%', c: '#2ee59d' },
+    { w: '100%', c: '#2ee59d' }
+  ];
+  $('password').addEventListener('input', (e) => {
+    const v = e.target.value;
+    const lv = v ? levels[strength(v)] : { w: '0', c: 'transparent' };
+    const bar = $('strengthBar');
+    bar.style.width = lv.w;
+    bar.style.background = lv.c;
+    checkMatch();
+  });
+
+  function checkMatch() {
+    const p = $('password').value;
+    const c = $('confirmPassword').value;
+    const bad = !!(p && c && p !== c);
+    $('matchError').classList.toggle('hidden', !bad);
+    return !bad;
+  }
+  $('confirmPassword').addEventListener('input', checkMatch);
+
+  $('togglePw').addEventListener('click', () => {
+    const type = $('password').type === 'password' ? 'text' : 'password';
+    $('password').type = type;
+    $('confirmPassword').type = type;
+    $('togglePw').innerHTML = SR.icon(type === 'text' ? 'eyeOff' : 'eye', 20);
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearError();
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    const confirm = $('confirmPassword').value;
+
+    if (!email || !password) return showError('Please fill in all fields.');
+    if (password !== confirm) return showError("Passwords don't match.");
+    if (!$('terms').checked) return showError('Please accept the Terms of Service to continue.');
+
+    setLoading(btn, true);
+    try {
+      const cred = await firebase.auth().createUserWithEmailAndPassword(email, password);
+      $('formOk').classList.remove('hidden');
+      setTimeout(() => goNext(cred.user), 900);
+    } catch (err) {
+      showError(friendlyAuthError(err));
+      setLoading(btn, false);
     }
+  });
 
-    // Real-time password validation
-    document.getElementById('password').addEventListener('input', function(e) {
-      const strength = checkPasswordStrength(e.target.value);
-      const strengthBar = document.getElementById('passwordStrength');
-      strengthBar.style.background = strength.color;
-      strengthBar.style.width = strength.width;
-    });
-
-    // Password match checker
-    document.getElementById('confirmPassword').addEventListener('input', function() {
-      const password = document.getElementById('password').value;
-      const confirm = this.value;
-      const errorElement = document.getElementById('passwordError');
-      
-      if (password && confirm && password !== confirm) {
-        errorElement.style.display = 'block';
-        this.style.borderColor = '#ff4444';
-      } else {
-        errorElement.style.display = 'none';
-        this.style.borderColor = 'rgba(255,255,255,0.1)';
-      }
-    });
-
-    // Toggle password visibility
-    function togglePasswordVisibility() {
-      const show = document.getElementById('showPassword').checked;
-      document.getElementById('password').type = show ? 'text' : 'password';
-      document.getElementById('confirmPassword').type = show ? 'text' : 'password';
-    }
-
-    // Enhanced register function
-    async function register() {
-      const email = document.getElementById('email').value;
-      const password = document.getElementById('password').value;
-      const confirmPassword = document.getElementById('confirmPassword').value;
-      const btn = document.getElementById('registerBtn');
-      const buttonText = document.getElementById('buttonText');
-      const loader = document.getElementById('buttonLoader');
-
-      // Show loading state
-      btn.disabled = true;
-      buttonText.textContent = 'Creating Account...';
-      loader.style.display = 'block';
-
+  document.querySelectorAll('.social-btn').forEach((b) => {
+    b.addEventListener('click', async () => {
+      clearError();
+      b.disabled = true;
       try {
-        if (password !== confirmPassword) {
-          throw new Error("Passwords don't match!");
-        }
-
-        const userCredential = await firebase.auth().createUserWithEmailAndPassword(email, password);
-        
-        // Show success state
-        document.getElementById('successMessage').style.display = 'block';
-        btn.style.background = '#00C851';
-        buttonText.textContent = 'Success!';
-        
-        // Redirect after delay
-        setTimeout(() => {
-          window.location.href = "vehicleInput.html";
-        }, 1500);
-        
-// google Sign In
-        function googleLogin() {
-  const provider = new firebase.auth.GoogleAuthProvider();
-  firebase.auth().signInWithPopup(provider)
-    .then(result => {
-      alert("Google sign-in successful!");
-      window.location.href = "home.html"; // Change to your homepage
-    })
-    .catch(error => {
-      alert("Google sign-in failed: " + error.message);
-    });
-}
-
-// Facebook Sign In
-function facebookLogin() {
-  const provider = new firebase.auth.FacebookAuthProvider();
-  firebase.auth().signInWithPopup(provider)
-    .then(result => {
-      alert("Facebook sign-in successful!");
-      window.location.href = "home.html"; // Change to your homepage
-    })
-    .catch(error => {
-      alert("Facebook sign-in failed: " + error.message);
-    });
-}
-
-// GitHub Login
-function githubLogin() {
-  const provider = new firebase.auth.GithubAuthProvider();
-  firebase.auth().signInWithPopup(provider)
-    .then(result => {
-      alert("GitHub sign-in successful!");
-      window.location.href = "home.html"; // Change to your desired page
-    })
-    .catch(error => {
-      alert("GitHub sign-in failed: " + error.message);
-    });
-}
-      } catch (error) {
-        document.getElementById('generalError').textContent = error.message;
-        document.getElementById('generalError').style.display = 'block';
-        document.querySelector('.form-container').style.animation = 'shake 0.5s';
-      } finally {
-        // Reset button state
-        btn.disabled = false;
-        buttonText.textContent = 'Create Account';
-        loader.style.display = 'none';
+        const res = await socialLogin(b.dataset.provider);
+        goNext(res.user);
+      } catch (err) {
+        showError(friendlyAuthError(err));
+        b.disabled = false;
       }
-    }
-
-    // Add shake animation
-    const style = document.createElement('style');
-    style.textContent = `
-      @keyframes shake {
-        0%, 100% { transform: translateX(0); }
-        25% { transform: translateX(-10px); }
-        50% { transform: translateX(10px); }
-        75% { transform: translateX(-10px); }
-      }
-    `;
-    document.head.appendChild(style);
-
-    // Redirect if already logged in
-    firebase.auth().onAuthStateChanged(user => {
-      if (user) window.location.href = "vehicleInput.html";
     });
- 
+  });
+
+  firebase.auth().onAuthStateChanged((user) => { if (user) goNext(user); });
+})();

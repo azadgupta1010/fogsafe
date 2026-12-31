@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Fuel and EV charging | Safe Raahi</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="img/logo-96.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/logo-192.png">
+  <meta name="theme-color" content="#031318">
+  <meta name="application-name" content="Safe Raahi">
+  <meta name="apple-mobile-web-app-title" content="Safe Raahi">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="pages.css">
+  <script defer src="vendor/leaflet/leaflet.js"></script>
+  <script defer src="common.js"></script>
+  <script defer src="stations.js"></script>
+</head>
+<body class="split">
+  <header class="topbar">
+    <a class="icon-btn" href="index.html" aria-label="Back to map">←</a>
+    <h1><i data-icon="pin" data-size="22"></i> Fuel and EV charging</h1>
+  </header>
+
+  <div class="split-main">
+    <div id="map" aria-label="Map of fuel and charging stations"></div>
+    <section class="panel">
+      <div class="tabs" role="tablist" aria-label="Station type">
+        <button class="tab" id="tabFuel" type="button" role="tab" aria-selected="true"><i data-icon="fuel" data-size="18"></i> Fuel</button>
+        <button class="tab" id="tabEv" type="button" role="tab" aria-selected="false"><i data-icon="bolt" data-size="18"></i> EV charging</button>
+      </div>
+
+      <div class="range">
+        <label for="rangeSlider">Range</label>
+        <input type="range" id="rangeSlider" min="1" max="100" value="10" aria-label="Search range">
+        <output id="rangeValue" for="rangeSlider">10 km</output>
+      </div>
+
+      <div class="chips" id="fuelChips" role="group" aria-label="Filter fuel stations">
+        <button class="chip" type="button" data-f="all" aria-pressed="true">All</button>
+        <button class="chip" type="button" data-f="petrol" aria-pressed="false">Petrol</button>
+        <button class="chip" type="button" data-f="diesel" aria-pressed="false">Diesel</button>
+        <button class="chip" type="button" data-f="cng" aria-pressed="false">CNG</button>
+        <button class="chip" type="button" data-f="lpg" aria-pressed="false">LPG</button>
+        <button class="chip" type="button" data-f="247" aria-pressed="false">24/7</button>
+      </div>
+      <div class="filters hidden" id="evFilters">
+        <label class="check"><input type="checkbox" id="fastChargerFilter"> Fast chargers only</label>
+      </div>
+
+      <div class="filters"><span></span><span class="muted" id="countLabel"></span></div>
+      <div class="list" id="stationList" aria-live="polite">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

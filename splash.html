@@ -2,60 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Safe Raahi - Splash Screen</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Safe Raahi</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" sizes="180x180" href="logo icon.png">
-  <meta name="theme-color" content="#00ffff">
+  <link rel="icon" href="img/logo-96.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/logo-192.png">
+  <meta name="theme-color" content="#021a1f">
   <meta name="application-name" content="Safe Raahi">
   <meta name="apple-mobile-web-app-title" content="Safe Raahi">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #0a0f1c; /* Matches dark background */
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-    }
-
-    .splash-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
-    .splash-logo {
-      width: 180px;
-      height: auto;
-      animation: zoomIn 1.5s ease;
-    }
-
-    @keyframes zoomIn {
-      from {
-        transform: scale(0.5);
-        opacity: 0;
-      }
-      to {
-        transform: scale(1);
-        opacity: 1;
-      }
-    }
-  </style>
+  <link rel="preload" as="image" href="img/splash.jpg">
+  <link rel="stylesheet" href="splash.css">
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script defer src="firebaseConfig.js"></script>
+  <script defer src="common.js"></script>
+  <script defer src="splash.js"></script>
 </head>
 <body>
-  <div class="splash-container">
-    <img src="logo icon.png" alt="Safe Raahi Logo" class="splash-logo" />
-  </div>
-
-  <!-- Redirect to home after 3 seconds -->
-  <script>
-    setTimeout(() => {
-      window.location.href = "home.html"; // change this to your homepage
-    }, 3000);
-  </script>
+  <main class="splash" id="splash" aria-label="Safe Raahi">
+    <img src="img/splash.jpg" alt="Safe Raahi. Drive smart. Drive safe." fetchpriority="high" decoding="async">
+    <div class="bar"><i></i></div>
+  </main>
 </body>
 </html>

@@ -1,26 +1,15 @@
 {
   "name": "Safe Raahi",
   "short_name": "Safe Raahi",
-  "start_url": "login.html",
+  "description": "Fog safety system with vehicle proximity alerts, drowsiness detection and SOS.",
+  "start_url": "splash.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#00ffff",
+  "orientation": "portrait",
+  "background_color": "#031318",
+  "theme_color": "#031318",
   "icons": [
-    {
-      "src": "logo icon.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "logo icon.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    },
-    {
-      "src": "logo.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
+    { "src": "img/logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }
-

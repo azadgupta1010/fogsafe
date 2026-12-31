@@ -1,231 +1,281 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Fog Road Safety</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Safe Raahi | Fog Road Safety</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" sizes="180x180" href="logo icon.png">
-  <meta name="theme-color" content="#00ffff">
+  <link rel="icon" href="img/logo-96.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/logo-192.png">
+  <meta name="theme-color" content="#031318">
   <meta name="application-name" content="Safe Raahi">
   <meta name="apple-mobile-web-app-title" content="Safe Raahi">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
- 
-  <!-- Load Face API -->
-  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js"></script>
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+  <link rel="preconnect" href="https://fog-safty-default-rtdb.firebaseio.com" crossorigin>
+  <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="style.css">
 
-  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-
-  <!-- Firebase SDKs -->
-  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
- <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
-  <script src="firebaseConfig.js"></script>
-
-  <script src="db.js"></script>
+  <!-- Firebase: only auth + realtime database are needed up front.
+       Firestore and face-api are loaded on demand (drowsiness logging / camera). -->
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script defer src="firebaseConfig.js"></script>
+  <script defer src="vendor/maplibre/maplibre-gl.js"></script>
+  <script defer src="common.js"></script>
+  <script defer src="mapview.js"></script>
+  <script defer src="camera.js"></script>
+  <script defer src="script.js"></script>
+  <script defer src="places.js"></script>
+  <script defer src="navigation.js"></script>
+  <script defer src="dashcam.js"></script>
+  <script defer src="assistant.js"></script>
 </head>
-<body>
-  <!-- Button to toggle the camera -->
+<body class="map-page">
+  <div id="map" aria-label="Live map"></div>
 
-<button class="user-detail-btn" onclick="window.location.href='UserDetailPage.html'"><svg xmlns="http://www.w3.org/2000/svg" 
-     width="24" height="24" 
-     viewBox="0 0 24 24" 
-     fill="none" stroke="white" 
-     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-  <circle cx="12" cy="7" r="4"/>
-</svg>
-</button>
-<!-- Video feed -->
-<video id="driverCam" width="320" height="240" autoplay muted playsinline style="display: none;"></video>
-
-<!-- Alert Box -->
-<div id="drowsyAlertBox" class="alert-box" style="display: none;">
-  ⚠️ Drowsiness Detected!
-</div>
-
-<!-- Beep Sound -->
-<audio id="drowsyBeep" src="beep.mp3" preload="auto"></audio>
-
-<!-- Toggle Button -->
-<button id="toggleCameraBtn"><svg xmlns="http://www.w3.org/2000/svg" 
-     width="24" height="24" 
-     viewBox="0 0 24 24" 
-     fill="none" stroke="white" 
-     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <rect x="2" y="6" width="15" height="12" rx="2" ry="2"/>
-  <polygon points="17 10 22 7 22 17 17 14"/>
-</svg>
-</button>
-
-
-  <div class="loading-screen" id="loadingScreen">
-    <div class="loader"></div>
+  <!-- Loading overlay -->
+  <div class="loading" id="loadingScreen">
+    <div class="loading-inner">
+      <img src="img/logo-96.png" alt="" width="64" height="64">
+      <div class="spinner big"></div>
+      <p id="loadingText">Finding your location...</p>
+    </div>
   </div>
 
-  <h1> Fog Road Safety System</h1>
-  <div id="map"></div>
-  <div id="alertBox">⚠️ WARNING: Another vehicle is within 1 KM!</div>
- 
- 
-  <div class="floating-cards">
-     <!--<div class="card" id="coordCard">Lat: 0, Lng: 0</div>-->
-   
-  <div class="card" id="speedCard">0 km/h</div>
-  <div class="card" id="nearbyCard">0 cars</div>
-</div>
-</div>
-  <!--<div class="floating-controls">
-    <div class="control-btn" onclick="petrolPump()">⛽</div>
-    <div class="control-btn" onclick="evcharger()">🔌</div>
-    <div class="control-btn" onclick="refreshPage()">🔄</div>
-   
-    <div class="control-btn" id="breakdownBtn" onclick="toggleBreakdown()">🛠️</div>
-    <div class="control-btn" onclick="handleEmergency()">sos</div>
+  <!-- Top bar -->
+  <header class="hud-top">
+    <div class="brand">
+      <img src="img/logo-96.png" alt="" width="34" height="34">
+      <div>
+        <b>Safe Raahi</b>
+        <small id="statusText"><i class="dot" id="statusDot"></i><span id="statusLabel">Starting...</span></small>
+      </div>
+    </div>
+    <div class="hud-actions">
+      <button class="icon-btn ai-btn" id="aiBtn" type="button" aria-label="Aks, AI assistant"><i data-icon="sparkles" data-size="22"></i></button>
+      <button class="icon-btn" id="searchBtn" type="button" aria-label="Search destination"><i data-icon="search" data-size="22"></i></button>
+      <a class="icon-btn" href="UserDetailPage.html" aria-label="Profile and settings"><i data-icon="user" data-size="22"></i></a>
+    </div>
+  </header>
 
-  </div>-->
-<div class="floating-controls">
-  <!-- Hidden buttons -->
-  <div class="control-container" id="controlContainer">
-  <div class="control-btn" onclick="petrolPump()" title="Petrol Pump">
-  <!-- Fuel Pump SVG -->
- <svg
-  xmlns="http://www.w3.org/2000/svg"
-  width="32"
-  height="32"
-  viewBox="0 0 64 64"
-  fill="none"
-  stroke="white"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <!-- Pump body -->
-  <rect x="14" y="12" width="24" height="40" rx="4" ry="4" />
-  
-  <!-- Pump display -->
-  <rect x="20" y="18" width="12" height="8" />
-  
-  <!-- Hose -->
-  <path d="M38 18 h10 v20 h-4" />
-  
-  <!-- Nozzle -->
-  <rect x="44" y="38" width="6" height="4" />
-  
-  <!-- Pump base -->
-  <rect x="10" y="52" width="32" height="6" />
-</svg>
+  <!-- Destination search -->
+  <div class="search-panel hidden" id="searchPanel" role="dialog" aria-modal="true" aria-label="Search destination">
+    <div class="search-bar">
+      <button class="icon-btn" id="searchBack" type="button" aria-label="Close search">←</button>
+      <input id="searchInput" type="search" aria-label="Where to? (e.g. Delhi, India Gate)" placeholder="Where to? (e.g. Delhi, India Gate)" autocomplete="off" autocapitalize="words" enterkeyhint="search">
+    </div>
+    <div class="search-results" id="searchResults" aria-live="polite"></div>
+  </div>
 
-</div>
+  <!-- Navigation banner + proximity alerts -->
+  <div class="alerts">
+    <div id="navBanner" class="nav-banner" aria-live="polite">
+      <span class="nav-arrow" id="navArrow"><i data-icon="arrowUp" data-size="30"></i></span>
+      <div class="nav-text">
+        <b id="navDist">--</b>
+        <span id="navText"></span>
+      </div>
+      <div class="nav-tools">
+        <button class="icon-btn small" id="navView" type="button" aria-label="Switch between road view and overview"><i data-icon="road" data-size="20"></i></button>
+        <button class="icon-btn small" id="navVoice" type="button" aria-label="Voice guidance"><i data-icon="volume" data-size="20"></i></button>
+      </div>
+    </div>
+    <div id="alertBox" class="alert" role="alert" aria-live="assertive">
+      <span class="alert-ico" id="alertIcon"><i data-icon="alert" data-size="26"></i></span>
+      <div>
+        <b id="alertTitle">Vehicle nearby</b>
+        <span id="alertSub"></span>
+      </div>
+    </div>
+    <div id="drowsyAlert" class="alert drowsy" role="alert" aria-live="assertive">
+      <span class="alert-ico"><i data-icon="eye" data-size="26"></i></span>
+      <div><b>Drowsiness detected</b><span>Please pull over and take a break</span></div>
+    </div>
+  </div>
 
+  <!-- Directions header: from, stops, to, travel mode (shown while choosing a route) -->
+  <section class="dirs hidden" id="dirsPanel" aria-label="Directions">
+    <div class="dirs-points">
+      <div class="dirs-row from"><i class="pt pt-from"></i><span class="txt">Your location</span></div>
+      <div id="dirsStops"></div>
+      <div class="dirs-row to"><i class="pt-to" data-icon="pin" data-size="18"></i><span class="txt" id="dirsTo">Destination</span></div>
+      <button class="dirs-add" id="routeAddStop" type="button" aria-label="Add stop"><i data-icon="plus" data-size="20"></i></button>
+    </div>
+    <div class="dirs-modes" role="tablist" aria-label="Travel mode">
+      <button class="mode" id="modeCar" type="button" role="tab" aria-selected="true"><i data-icon="car" data-size="18"></i> Car</button>
+      <button class="mode" id="modeBike" type="button" role="tab" aria-selected="false"><i data-icon="bike" data-size="18"></i> Bike</button>
+    </div>
+  </section>
 
-    <!--<div class="control-btn" onclick="refreshPage()">🔄</div>-->
-<div class="control-btn" onclick="evcharger()">
-  <svg width="32" height="32" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="white" stroke-width="2">
-    <rect x="10" y="8" width="24" height="48" rx="2" ry="2" fill="none" />
-    <rect x="14" y="12" width="16" height="12" rx="1" ry="1" fill="none" />
-    <polyline points="22,28 18,36 24,36 20,44" fill="none" />
-    <path d="M34 24 v18 a6 6 0 0 0 6 6 h4 a4 4 0 0 0 4 -4 v-10 a2 2 0 0 0 -2 -2 h-2" />
-    <path d="M46 18 v-4 m-4 4 v-4" stroke-linecap="round" />
-    <line x1="44" y1="18" x2="44" y2="28" />
-    <path d="M44 28 q0 2 -2 2 h-4" />
-  </svg>
-</div>
+  <!-- A place was chosen from search: show it, then offer Directions -->
+  <section class="place-card hidden" id="placeCard" aria-live="polite">
+    <div class="rc-top">
+      <div class="route-info">
+        <b id="placeTitle">Place</b>
+        <span id="placeSub"></span>
+      </div>
+      <button class="icon-btn small" id="placeClose" type="button" aria-label="Close"><i data-icon="x" data-size="18"></i></button>
+    </div>
+    <button class="btn" id="placeDirections" type="button"><i data-icon="nav" data-size="18"></i> Directions</button>
+  </section>
 
-<div class="control-btn" onclick="toggleBreakdown()">
-  <svg width="32" height="32" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="black" stroke-width="2">
-    <rect x="10" y="30" width="44" height="18" rx="3" ry="3" fill="#ccc" stroke="#333"/>
-    <polygon points="18,30 24,20 40,20 46,30" fill="#ccc" stroke="#333"/>
-    <circle cx="18" cy="50" r="4" fill="#000"/>
-    <circle cx="46" cy="50" r="4" fill="#000"/>
-    <polygon points="52,12 60,28 44,28" fill="yellow" stroke="orange"/>
-    <line x1="52" y1="16" x2="52" y2="22" stroke="black" stroke-width="2"/>
-    <circle cx="52" cy="25" r="1.5" fill="black"/>
-  </svg>
-</div>
+  <!-- Route options and Start / trip progress -->
+  <section class="route-card hidden" id="routeCard" aria-live="polite">
+    <div class="rc-top">
+      <div class="route-info">
+        <b id="routeTitle">Destination</b>
+        <span id="routeMeta"></span>
+      </div>
+      <div class="rc-icons">
+        <button class="icon-btn small hidden" id="routeAddStopNav" type="button" aria-label="Add stop"><i data-icon="plus" data-size="18"></i></button>
+        <button class="icon-btn small" id="routeClose" type="button" aria-label="Close route"><i data-icon="x" data-size="18"></i></button>
+      </div>
+    </div>
+    <div class="route-options hidden" id="routeOptions" role="group" aria-label="Route options"></div>
+    <button class="btn" id="routeStart" type="button"><i data-icon="nav" data-size="18"></i> Start</button>
+  </section>
 
-<div class="control-btn" onclick="handleEmergency()">
-  <svg width="32" height="32" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="32" cy="32" r="28" fill="red" stroke="darkred" stroke-width="4" />
-    <text x="32" y="40" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="white" text-anchor="middle">
-      SOS
-    </text>
-  </svg>
+  <!-- Speed and nearby vehicles: one small badge on the left edge, away from every card -->
+  <div class="speedo" aria-label="Speed and nearby vehicles">
+    <div class="speed-dial"><b id="speedVal">0</b><small>km/h</small></div>
+    <div class="near-pill" title="Vehicles within 2 km"><i data-icon="car" data-size="14"></i><b id="nearbyVal">0</b></div>
+    <div class="cam hidden" id="camWidget" title="Drowsiness detector">
+      <video id="driverCam" autoplay muted playsinline></video>
+      <span class="cam-status" id="camStatus">Starting</span>
+    </div>
+  </div>
+  <!-- Map style picker -->
+  <button class="icon-btn layers-btn" id="layerBtn" type="button" aria-label="Map style"><i data-icon="layers" data-size="22"></i></button>
+  <div class="layer-panel hidden" id="layerPanel" role="group" aria-label="Map style">
+    <button type="button" class="layer-opt" data-mode="dark" aria-pressed="true"><span class="sw sw-dark"></span><b>Dark</b></button>
+    <button type="button" class="layer-opt" data-mode="satellite" aria-pressed="false"><span class="sw sw-sat"></span><b>Satellite</b></button>
+    <button type="button" class="layer-opt" data-mode="terrain" aria-pressed="false"><span class="sw sw-ter"></span><b>Terrain</b></button>
+  </div>
 
-</div>
-  
+  <button class="icon-btn recenter hidden" id="recenterBtn" aria-label="Centre map on me">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+  </button>
 
-</div>
+  <!-- Bottom dock -->
+  <nav class="dock" aria-label="Quick actions">
+    <a class="dock-btn" href="stations.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span>Fuel &amp; EV</span>
+    </a>
+    <button class="dock-btn" id="camBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span id="camBtnLabel">Drowsy</span>
+    </button>
+    <button class="dock-btn" id="dashBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/><circle cx="9" cy="12" r="2" fill="currentColor"/></svg>
+      <span id="dashLabel">Dashcam</span>
+    </button>
+    <button class="dock-btn sos" id="emBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20z"/><path d="M12 10v5"/><path d="M12 18h.01"/></svg>
+      <span>Emergency</span>
+    </button>
+  </nav>
+  <!-- Aks, the AI assistant -->
+  <div class="sheet-backdrop hidden" id="aiSheet" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
+    <div class="sheet ai-sheet">
+      <div class="ai-head">
+        <h3 id="aiTitle"><i data-icon="sparkles" data-size="20"></i> Aks</h3>
+        <button class="icon-btn small" id="aiClose" type="button" aria-label="Close"><i data-icon="x" data-size="18"></i></button>
+      </div>
+      <p class="muted ai-hint">I am Aks. Say "Hey Aks" or type where you want to go. I check live traffic, tolls and fuel cost, then put the best route on the map.</p>
 
-  <!-- Main toggle always at the bottom -->
-<div class="control-toggle" onclick="toggleControls()" title="Controls">
-  <svg xmlns="http://www.w3.org/2000/svg" height="24" width="24" fill="#fff" viewBox="0 0 24 24">
-    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10
-             10-4.48 10-10S17.52 2 12 2zm1 17.93c-2.83.48-5.66-.8-7.07-3.19l2.85-1.67
-             c.52.88 1.39 1.49 2.39 1.66v3.2zM4.24 15c-.31-.88-.48-1.82-.48-2.78
-             0-.96.17-1.9.48-2.78l2.85 1.67c-.11.34-.18.7-.18 1.11s.07.76.18 1.11L4.24 15zm7.76 4.93v-3.2c1-.17
-             1.87-.78 2.39-1.66l2.85 1.67c-1.41 2.39-4.24 3.67-7.07 3.19zM15.71
-             14.85c.11-.34.18-.7.18-1.11s-.07-.76-.18-1.11l2.85-1.67c.31.88.48
-             1.82.48 2.78 0 .96-.17 1.9-.48 2.78l-2.85-1.67zM12 8c-2.21 0-4 1.79-4
-             4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0-5.93c2.83-.48 5.66.8 7.07
-             3.19l-2.85 1.67c-.52-.88-1.39-1.49-2.39-1.66V2.07zM19.76 9l-2.85
-             1.67c.11.34.18.7.18 1.11s-.07.76-.18 1.11L19.76 15c.31-.88.48-1.82.48-2.78
-             0-.96-.17-1.9-.48-2.78zM12 5.07v3.2c-1 .17-1.87.78-2.39 1.66L6.76
-             8.27C8.17 5.88 10.99 4.6 12 5.07z"/>
-  </svg>
-</div>
+      <div class="ai-input">
+        <input id="aiText" type="text" aria-label="Where do you want to go?" placeholder="Where to? e.g. Jaipur, cheapest way" autocomplete="off" enterkeyhint="go">
+        <button class="icon-btn" id="aiMic" type="button" aria-label="Speak"><i data-icon="mic" data-size="22"></i></button>
+        <button class="icon-btn go" id="aiGo" type="button" aria-label="Find best route"><i data-icon="nav" data-size="20"></i></button>
+      </div>
+      <div class="ai-wake">
+        <span><b>Hey Aks</b><small>Say it any time to start by voice</small></span>
+        <label class="switch"><input type="checkbox" id="aiWakeToggle" aria-label="Hey Aks voice activation"><span class="slider"></span></label>
+      </div>
+      <div class="ai-chips" id="aiChips">
+        <button type="button">How long to Jaipur on each route?</button>
+        <button type="button">Cheapest way to Jaipur</button>
+        <button type="button">Delhi to Chandigarh, fastest</button>
+      </div>
+      <p class="muted ai-note">Mileage, fuel price and FASTag pass are in Profile &gt; Trip costs.</p>
 
+      <div class="ai-status muted" id="aiStatus"></div>
 
+      <div class="ai-result hidden" id="aiResult">
+        <p class="ai-answer" id="aiAnswer"></p>
+        <div class="ai-routes" id="aiRoutes"></div>
+        <p class="muted ai-note" id="aiNote"></p>
+        <button class="btn" id="aiShow" type="button">View on map</button>
+      </div>
+    </div>
+  </div>
 
-<audio id="alertSound" src="beep2.mp3" preload="auto"></audio>
+  <!-- Emergency: SOS and breakdown in one place -->
+  <div class="sheet-backdrop hidden" id="sosSheet" role="dialog" aria-modal="true" aria-labelledby="sosTitle">
+    <div class="sheet">
+      <h3 id="sosTitle">Emergency</h3>
+      <p class="muted">Get help, or warn drivers close to you.</p>
+      <a class="btn danger" id="sosCall" href="tel:112">Call 112</a>
+      <button class="btn ghost" id="sosShare" type="button">Share my location</button>
+      <button class="btn ghost" id="breakdownBtn" type="button" aria-pressed="false">
+        <span id="breakdownLabel">Report breakdown to nearby drivers</span>
+      </button>
+      <button class="btn ghost" id="sosCancel" type="button">Close</button>
+    </div>
+  </div>
 
-  <!-- Load Google Maps API first -->
-  <script async defer 
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCeQ_yL8idO59wW7s8qlmZb3bKkJnjK1D8&callback=initMap&v=weekly">
-  </script>
+  <!-- Dashcam: rolling loop recording -->
+  <div class="sheet-backdrop hidden" id="dashSheet" role="dialog" aria-modal="true" aria-labelledby="dashTitle">
+    <div class="sheet dash-sheet">
+      <div class="ai-head">
+        <h3 id="dashTitle"><i data-icon="camera" data-size="20"></i> Dashcam</h3>
+        <button class="icon-btn small" id="dashClose" type="button" aria-label="Close"><i data-icon="x" data-size="18"></i></button>
+      </div>
+      <video id="dashPreview" class="dash-preview hidden" muted playsinline></video>
+      <div class="dash-status" id="dashStatus">Off</div>
+      <div class="dash-actions">
+        <button class="btn" id="dashToggle" type="button">Start recording</button>
+        <button class="btn danger" id="dashSave" type="button" disabled>Save last <span id="dashSaveMin">10</span> min</button>
+      </div>
+      <p class="muted dash-hint">Mount the phone with the back camera facing the road. Keep this app open, the screen on and the phone charging. Recording stops if the app goes to the background.</p>
 
-  <script>
-    // Add these to your existing script.js
-    function centerMap() {
-       console.log("centerMap called");
-         if (map && myLocation) {
-            map.panTo(myLocation);
-         map.setZoom(15);
-         setTimeout(() => map.setZoom(14), 500);
-        } else {
-         console.log("map or myLocation not ready");
-         }
-        }
+      <div class="dash-set">
+        <b>Keep the last</b>
+        <div class="dash-len" id="dashLen">
+          <button type="button" class="chip-btn" data-min="2" aria-pressed="false">2 min</button>
+          <button type="button" class="chip-btn" data-min="5" aria-pressed="false">5 min</button>
+          <button type="button" class="chip-btn" data-min="10" aria-pressed="true">10 min</button>
+          <button type="button" class="chip-btn" data-min="20" aria-pressed="false">20 min</button>
+          <label class="dash-custom">Other <input id="dashCustom" type="number" min="1" max="120" inputmode="numeric" aria-label="min" placeholder="min"></label>
+        </div>
+        <label class="dash-row">Quality
+          <select id="dashQuality">
+            <option value="low">Low (480p, saves space)</option>
+            <option value="med" selected>Medium (720p)</option>
+            <option value="high">High (1080p)</option>
+          </select>
+        </label>
+        <label class="ai-check"><input type="checkbox" id="dashAudio"> Record sound</label>
+        <label class="ai-check"><input type="checkbox" id="dashCrash" checked> Save automatically after a hard impact</label>
+        <label class="ai-check"><input type="checkbox" id="dashAuto"> Start when navigation starts</label>
+      </div>
+      <p class="muted dash-hint" id="dashStorage"></p>
 
+      <h4 class="dash-h">Saved clips</h4>
+      <div id="dashClips" class="dash-clips"></div>
 
-    function toggleAlerts() {
-      const btn = document.querySelector('.control-btn:nth-child(2)');
-      alertsMuted = !alertsMuted;
-      btn.textContent = alertsMuted ? '🔔' : '🔕';
-      btn.style.background = alertsMuted ? '#00C851' : '#00bcd4';
-    }
-    function refreshPage() {
-      window.location.reload(); // This refreshes only the current page
-
-    }
-    let isBreakdown = false;
-
-function toggleBreakdown() {
-  isBreakdown = !isBreakdown;
-  updateLocation();
-  alert(isBreakdown ? "Marked as Breakdown Vehicle" : "Breakdown Cleared");
-}
-
-  </script>
- 
-  <!-- Then your application script -->
-  <script src="script.js"></script>
-  <script src="petrolPump.js"></script>
-  <link rel="stylesheet" href="style.css">
-  <script src="camera.js"></script>
-
+      <div class="dash-player hidden" id="dashPlayerBox">
+        <video id="dashVideo" controls playsinline></video>
+        <button class="btn small ghost" id="dashPlayerClose" type="button">Close video</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
