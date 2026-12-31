@@ -37,6 +37,9 @@
   const vehicles = new Map();  // id -> { data, marker }
   const speedLog = [];         // recent speeds, used by the dashcam to tell a crash from a bump
   const iconCache = {};
+  let myHeading = null;        // { deg, t } direction I am travelling in
+  let headRef = null;          // last point used to work out the heading from movement
+  let mySpeedKmh = 0;
 
   // ---------- Small utils ----------
   function distanceKm(a, b) {
@@ -63,23 +66,26 @@
 
   // ---------- Marker icons (small HTML badges, no image downloads) ----------
   const VEHICLE_ICONS = { car: 'car', bus: 'bus', truck: 'truck', bike: 'bike', breakdown: 'wrench' };
-  function badgeHtml(type, color, light) {
+  function badgeHtml(type, color, light, tag, rot) {
     return '<span style="background:' + color + ';color:' + (light ? '#2b1a00' : '#031318') + '">' +
-      SR.icon(VEHICLE_ICONS[type] || 'car', 22) + '</span>';
+      SR.icon(VEHICLE_ICONS[type] || 'car', 22) + '</span>' +
+      (rot === null || rot === undefined ? '' : '<i class="veh-dir" style="transform:rotate(' + rot + 'deg)">' + SR.icon('arrowUp', 12) + '</i>') +
+      (tag ? '<em class="veh-tag">' + tag + '</em>' : '');
   }
-  function makeMarker(type, color, light, lngLat, title) {
+  function makeMarker(type, color, light, lngLat, title, tag, rot) {
     const el = document.createElement('div');
     el.className = 'veh-icon';
-    el.innerHTML = badgeHtml(type, color, light);
+    el.dataset.look = type + color + (tag || '') + rot;
+    el.innerHTML = badgeHtml(type, color, light, tag, rot);
     if (title) el.title = title;
     return new maplibregl.Marker({ element: el }).setLngLat(lngLat).addTo(map);
   }
-  function restyleMarker(marker, type, color, light) {
-    const html = badgeHtml(type, color, light);
+  function restyleMarker(marker, type, color, light, tag, rot) {
     const el = marker.getElement();
-    if (el.dataset.look !== type + color) {
-      el.dataset.look = type + color;
-      el.innerHTML = html;
+    const look = type + color + (tag || '') + rot;
+    if (el.dataset.look !== look) {
+      el.dataset.look = look;
+      el.innerHTML = badgeHtml(type, color, light, tag, rot);
     }
   }
 
@@ -132,6 +138,15 @@
       if (dt > 0.5 / 3600) kmh = distanceKm(lastFix, next) / dt;
     }
     if (kmh !== null) $('speedVal').textContent = kmh < 3 ? '0' : String(Math.round(kmh));
+    mySpeedKmh = kmh === null ? mySpeedKmh : (kmh < 3 ? 0 : kmh);
+    // Heading: the device value while moving, else the direction of travel between two points >= 8 m apart
+    if (typeof c.heading === 'number' && !isNaN(c.heading) && (c.speed || 0) >= 1.5) {
+      myHeading = { deg: c.heading, t: now }; headRef = next;
+    } else if (!headRef) {
+      headRef = next;
+    } else if (c.accuracy <= 40 && distanceKm(headRef, next) * 1000 >= 8) {
+      myHeading = { deg: SRRoad.bearing(headRef, next), t: now }; headRef = next;
+    }
     lastFix = { lat: next.lat, lng: next.lng, t: now };
     if (kmh !== null) { speedLog.push({ t: now, kmh }); if (speedLog.length > 20) speedLog.shift(); }
 
@@ -160,6 +175,7 @@
       publish();
     }
 
+    SRRoad.update(me);
     if (window.SRNav) window.SRNav.onPosition(me, { heading: c.heading, speed: c.speed });
   }
 
@@ -206,6 +222,11 @@
   }
 
   // ---------- Firebase ----------
+  // Heading is trusted for two minutes after the last time we were really moving
+  function currentHeading() {
+    return myHeading && Date.now() - myHeading.t < 120000 ? myHeading.deg : null;
+  }
+
   function publish() {
     if (!db || !me || !getSetting('autoUpdate')) return;
     const ref = db.ref('vehicles/' + vehicleNumber);
@@ -213,6 +234,8 @@
       location: me,
       vehicleType,
       breakdown,
+      heading: currentHeading() === null ? null : Math.round(currentHeading()),
+      speed: Math.round(mySpeedKmh),
       timestamp: firebase.database.ServerValue.TIMESTAMP
     }).catch((e) => console.warn('publish failed', e));
     if (!publishedOnce) {
@@ -238,7 +261,6 @@
       vehicles.set(snap.key, entry);
       if (entry.marker && entry.data && entry.data.location) {
         entry.marker.setLngLat([entry.data.location.lng, entry.data.location.lat]);
-        styleOther(entry.marker, entry.data);
       }
     };
     vref.on('child_added', upsert);
@@ -252,21 +274,19 @@
     setInterval(publish, HEARTBEAT_MS);
   }
 
-  // Other vehicles are red, a breakdown is amber with a wrench
-  function styleOther(marker, data) {
-    if (data.breakdown) restyleMarker(marker, 'breakdown', '#ffb020', true);
-    else restyleMarker(marker, data.vehicleType, '#ff6b78', false);
-  }
-
   // ---------- Once-a-second proximity check ----------
   const alertBox = $('alertBox');
   let alertActive = false;
+  const COLOR_ALERT = '#ff6b78', COLOR_QUIET = '#7f98a0', COLOR_BREAKDOWN = '#ffb020';
 
   function tick() {
     if (!me) return;
     const now = Date.now() + serverOffset;
     let nearbyCount = 0;
-    let nearest = null; // { id, km, breakdown }
+    let nearest = null; // { id, km, rel }
+    const mine = { lat: me.lat, lng: me.lng, heading: currentHeading() };
+    const divided = SRRoad.divided();
+    const bearing = map ? map.getBearing() : 0;
 
     vehicles.forEach((entry, id) => {
       const d = entry.data;
@@ -282,23 +302,35 @@
 
       if (km <= SHOW_KM) {
         nearbyCount++;
-        if (map && !entry.marker) {
-          entry.marker = makeMarker(d.breakdown ? 'breakdown' : d.vehicleType, d.breakdown ? '#ffb020' : '#ff6b78',
-            !!d.breakdown, [d.location.lng, d.location.lat],
-            id + ' (' + d.vehicleType + ')' + (d.breakdown ? ' - breakdown' : ''));
-          entry.marker.getElement().dataset.look = (d.breakdown ? 'breakdown' : d.vehicleType) + (d.breakdown ? '#ffb020' : '#ff6b78');
+        const rel = SRRoad.classify(mine, d, divided);
+        entry.rel = rel;
+        if (map) {
+          const type = d.breakdown ? 'breakdown' : d.vehicleType;
+          const color = d.breakdown ? COLOR_BREAKDOWN : (rel.alert ? COLOR_ALERT : COLOR_QUIET);
+          const rot = typeof d.heading === 'number' && !d.breakdown && (d.speed === undefined || d.speed >= 5)
+            ? Math.round((d.heading - bearing) / 10) * 10 : null;
+          // A short tag under the icon says which side the vehicle is on
+          const tag = rel.kind === 'breakdown' || rel.kind === 'unknown' ? '' : rel.label;
+          if (!entry.marker) {
+            entry.marker = makeMarker(type, color, !!d.breakdown, [d.location.lng, d.location.lat],
+              id + ' (' + d.vehicleType + ')' + (d.breakdown ? ' - breakdown' : ''), tag, rot);
+          } else {
+            restyleMarker(entry.marker, type, color, !!d.breakdown, tag, rot);
+          }
+        }
+
+        // Only vehicles that really matter raise the alert
+        if (km <= ALERT_KM && rel.alert) {
+          // A breakdown beats a normal vehicle, otherwise the closest wins
+          const isB = rel.kind === 'breakdown';
+          if (!nearest || (isB && nearest.rel.kind !== 'breakdown') ||
+            (isB === (nearest.rel.kind === 'breakdown') && km < nearest.km)) {
+            nearest = { id, km, rel };
+          }
         }
       } else if (entry.marker) {
         entry.marker.remove();
         entry.marker = null;
-      }
-
-      if (km <= ALERT_KM) {
-        // A breakdown beats a normal vehicle, otherwise the closest wins
-        if (!nearest || (d.breakdown && !nearest.breakdown) ||
-          (d.breakdown === nearest.breakdown && km < nearest.km)) {
-          nearest = { id, km, breakdown: !!d.breakdown };
-        }
       }
     });
 
@@ -308,10 +340,11 @@
 
   function updateAlert(nearest) {
     if (nearest) {
-      $('alertTitle').textContent = nearest.breakdown ? 'Breakdown vehicle ahead' : 'Vehicle nearby';
-      $('alertSub').textContent = fmtDist(nearest.km) + ' away. Slow down and stay alert.';
-      $('alertIcon').innerHTML = SR.icon(nearest.breakdown ? 'wrench' : 'alert', 28);
-      alertBox.classList.toggle('warn', nearest.breakdown);
+      const rel = nearest.rel;
+      $('alertTitle').textContent = rel.title;
+      $('alertSub').textContent = fmtDist(nearest.km) + ' away. ' + rel.tail;
+      $('alertIcon').innerHTML = SR.icon(rel.kind === 'breakdown' ? 'wrench' : 'alert', 28);
+      alertBox.classList.toggle('warn', rel.kind === 'breakdown');
       if (!alertActive) {
         alertActive = true;
         alertBox.classList.add('active');
@@ -326,9 +359,6 @@
       SR.sound.stop();
     }
   }
-
-
-
   // ---------- UI actions ----------
   function setupUI() {
     $('recenterBtn').addEventListener('click', () => {

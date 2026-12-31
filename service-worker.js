@@ -1,7 +1,7 @@
-﻿// Safe Raahi service worker.
+// Safe Raahi service worker.
 // Pages, scripts and styles: network-first (always the latest code), cached copy used when offline.
 // Face models and images: cache-first. Firebase, Maps and other cross-origin calls are never touched.
-const VERSION = 'v14';
+const VERSION = 'v15';
 const STATIC_CACHE = 'safe-raahi-static-' + VERSION;
 
 const PRECACHE = [
@@ -9,7 +9,7 @@ const PRECACHE = [
   'splash.html', 'splash2.html', 'UserDetailPage.html', 'about.html',
   'theme.css', 'auth.css', 'style.css', 'pages.css', 'profile.css', 'splash.css',
   'common.js', 'firebaseConfig.js', 'login.js', 'register.js', 'vehicleInput.js',
-  'script.js', 'navigation.js', 'mapview.js', 'places.js', 'assistant.js', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'camera.js', 'splash.js', 'UserDetailPage.js', 'stations.js', 'dashcam.js',
+  'script.js', 'navigation.js', 'mapview.js', 'places.js', 'assistant.js', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'camera.js', 'splash.js', 'UserDetailPage.js', 'stations.js', 'dashcam.js', 'road.js',
   'stations.html', 'profile.css', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'img/bg.jpg', 'img/splash.jpg', 'img/logo-96.png', 'img/logo-192.png',
   'img/car.jpg', 'img/bus.jpg', 'img/truck.jpg', 'img/bike.jpg',

@@ -475,3 +475,18 @@ body.map-page { overflow: hidden; height: 100vh; height: 100dvh; background: var
 .ai-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .ai-chips::-webkit-scrollbar { display: none; }
 .ai-chips button { flex: none; white-space: nowrap; }
+
+/* Other vehicles: which side they are on */
+.veh-icon { position: relative; }
+.veh-tag {
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 3px;
+  padding: 2px 7px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  font-style: normal; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.2px;
+  background: rgba(3, 19, 24, 0.88); color: var(--text); border: 1px solid var(--line-strong);
+}
+.veh-dir {
+  position: absolute; right: -4px; top: -4px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; pointer-events: none;
+  background: #031318; color: var(--accent); border: 1px solid var(--line-strong);
+}
+.veh-dir svg { display: block; }
